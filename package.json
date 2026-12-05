@@ -12,6 +12,7 @@
 		"dev:all": "./scripts/dev.sh",
 		"build": "vite build",
 		"preview": "vite preview",
+		"deploy": "vite build && cd infra && npx cdk deploy",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"

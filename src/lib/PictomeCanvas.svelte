@@ -1,4 +1,9 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
+
+  // `actions` renders extra buttons (e.g. Send) in the right-hand column under Clear.
+  let { actions }: { actions?: Snippet } = $props();
+
   const CANVAS_WIDTH = 228;
   const CANVAS_HEIGHT = 80;
   const DISPLAY_SCALE = 4;
@@ -82,6 +87,8 @@
 
   function handlePointerDown(e: PointerEvent) {
     if (e.button !== 0) return;
+    // Stops the browser from starting a text selection or long-press menu mid-stroke.
+    e.preventDefault();
     isDrawing = true;
     canvas.setPointerCapture(e.pointerId);
     const p = toCanvasCoords(e);
@@ -109,44 +116,78 @@
     pixels.fill(null);
     getCtx()?.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
   }
-
-  function exportPNG() {
-    const link = document.createElement('a');
-    link.download = 'pixel-art.png';
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-  }
 </script>
 
-<div class="toolbar">
-  <input type="color" bind:value={currentColor} oninput={() => (isEraser = false)} />
-  <button class:active={!isEraser} onclick={() => (isEraser = false)}>Pen</button>
-  <button class:active={isEraser} onclick={() => (isEraser = true)}>Eraser</button>
-  <button onclick={clearCanvas}>Clear</button>
-  <button onclick={exportPNG}>Export PNG</button>
+<div class="pictome">
+  <div class="tools">
+    <input type="color" aria-label="Pen color" bind:value={currentColor} oninput={() => (isEraser = false)} />
+    <button type="button" class="ds-button" aria-pressed={!isEraser} onclick={() => (isEraser = false)}>Pen</button>
+    <button type="button" class="ds-button" aria-pressed={isEraser} onclick={() => (isEraser = true)}>Eraser</button>
+  </div>
+
+  <canvas
+    bind:this={canvas}
+    width={CANVAS_WIDTH}
+    height={CANVAS_HEIGHT}
+    style:max-width="{CANVAS_WIDTH * DISPLAY_SCALE}px"
+    style:aspect-ratio="{CANVAS_WIDTH} / {CANVAS_HEIGHT}"
+    onpointerdown={handlePointerDown}
+    onpointermove={handlePointerMove}
+    onpointerup={stopDrawing}
+    onpointercancel={stopDrawing}
+    onlostpointercapture={stopDrawing}
+    oncontextmenu={(e) => e.preventDefault()}
+  ></canvas>
+
+  <div class="actions">
+    {@render actions?.()}
+    <button type="button" class="ds-button" onclick={clearCanvas}>Clear</button>
+  </div>
 </div>
 
-<canvas
-  bind:this={canvas}
-  width={CANVAS_WIDTH}
-  height={CANVAS_HEIGHT}
-  style:max-width="{CANVAS_WIDTH * DISPLAY_SCALE}px"
-  style:aspect-ratio="{CANVAS_WIDTH} / {CANVAS_HEIGHT}"
-  onpointerdown={handlePointerDown}
-  onpointermove={handlePointerMove}
-  onpointerup={stopDrawing}
-  onpointercancel={stopDrawing}
-  onlostpointercapture={stopDrawing}
-></canvas>
-
 <style>
-  .toolbar {
+  /* Pen settings | canvas | Send/Clear. Drawing UI, not text: no selecting labels on mobile. */
+  .pictome {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'tools canvas actions';
+    align-items: center;
+    gap: 0.75rem;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .tools,
+  .actions {
     display: flex;
+    flex-direction: column;
     gap: 0.5rem;
-    margin-bottom: 1rem;
+  }
+
+  .tools {
+    grid-area: tools;
+  }
+
+  .actions {
+    grid-area: actions;
+  }
+
+  /* Bigger tap targets while drawing on a phone. */
+  .pictome :global(.ds-button),
+  .tools input {
+    min-height: 44px;
+    min-width: 44px;
+    touch-action: manipulation;
+  }
+
+  .tools input {
+    width: 100%;
   }
 
   canvas {
+    grid-area: canvas;
     display: block;
     box-sizing: border-box;
     width: 100%;
@@ -159,8 +200,25 @@
     background-size: 16px 16px;
   }
 
-  button.active {
-    background: #333;
-    color: white;
+  /* Phones: not enough width for side columns, so stack tools above and actions below. */
+  @media (max-width: 640px) {
+    .pictome {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'tools' 'canvas' 'actions';
+    }
+
+    .tools,
+    .actions {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+
+    .actions {
+      justify-content: flex-end;
+    }
+
+    .tools input {
+      width: auto;
+    }
   }
 </style>

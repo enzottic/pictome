@@ -77,7 +77,7 @@
 	{:else if !auth.user}
 		<h1>pictome</h1>
 		<p>Get an inbox your friends can leave doodles in.</p>
-		<button type="button" onclick={openSignIn}>Sign in to get yours</button>
+		<button type="button" class="ds-button" onclick={openSignIn}>Sign in to get yours</button>
 	{:else if !profile}
 		<p>Loading…</p>
 	{:else if !profile.handle}
@@ -93,12 +93,12 @@
 				autocomplete="off"
 				required
 			/>
-			<button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Claim'}</button>
+			<button type="submit" class="ds-button" disabled={saving}><span class="ds-badge">A</span>{saving ? 'Saving…' : 'Claim'}</button>
 		</form>
 	{:else}
 		<h1>Your inbox</h1>
 		<p>Share this link: <a href={inboxLink}>{inboxLink}</a></p>
-		<button type="button" onclick={loadMessages}>Refresh</button>
+		<button type="button" class="ds-button" onclick={loadMessages}>Refresh</button>
 
 		{#if messages.length === 0}
 			<p>No messages yet.</p>
@@ -108,7 +108,7 @@
 					<li>
 						<img src={message.url} alt="A drawing left in your inbox" />
 						<time datetime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time>
-						<button onclick={(e) => deleteMessage(message)}>Delete</button>
+						<button class="ds-button" onclick={(e) => deleteMessage(message)}>Delete</button>
 					</li>
 				{/each}
 			</ul>
@@ -132,8 +132,7 @@
 		gap: 0.5rem;
 	}
 
-	input,
-	button {
+	input {
 		font: inherit;
 		padding: 0.35rem 0.6rem;
 	}

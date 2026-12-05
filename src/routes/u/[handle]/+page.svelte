@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PictomeCanvas from '#lib/PictomeCanvas.svelte';
-import type { PageProps } from './$types';
+	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
 
@@ -16,8 +16,7 @@ import type { PageProps } from './$types';
 		fetch(`/api/inbox/${encodeURIComponent(handle)}`).then((res) => (exists = res.ok));
 	});
 
-	async function send(event: SubmitEvent) {
-		event.preventDefault();
+	async function send() {
 		if (!pictome || sending) return;
 		sending = true;
 		status = 'Sending…';
@@ -57,11 +56,13 @@ import type { PageProps } from './$types';
 	{:else}
 		<h1>Leave a doodle for {params.handle}</h1>
 
-		<PictomeCanvas bind:this={pictome} />
-
-		<form onsubmit={send}>
-			<button type="submit" disabled={sending}>{sending ? 'Sending…' : 'Send'}</button>
-		</form>
+		<PictomeCanvas bind:this={pictome}>
+			{#snippet actions()}
+				<button type="button" class="ds-button ds-button-blue" disabled={sending} onclick={send}>
+					{sending ? 'Sending…' : 'Send'}
+				</button>
+			{/snippet}
+		</PictomeCanvas>
 
 		{#if status}<p>{status}</p>{/if}
 	{/if}
@@ -72,16 +73,5 @@ import type { PageProps } from './$types';
 		max-width: 48rem;
 		margin: 0 auto;
 		padding: 1.5rem 1rem;
-	}
-
-	form {
-		display: flex;
-		gap: 0.5rem;
-		align-items: center;
-	}
-
-	button {
-		font: inherit;
-		padding: 0.35rem 0.6rem;
 	}
 </style>

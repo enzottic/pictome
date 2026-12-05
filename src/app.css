@@ -1,0 +1,18 @@
+@font-face {
+	font-family: 'Nintendo DS BIOS';
+	src: url('./lib/assets/fonts/Nintendo-DS-BIOS.ttf') format('truetype');
+	font-weight: normal;
+	font-style: normal;
+	font-display: swap;
+}
+
+body {
+	font-family: 'Nintendo DS BIOS', system-ui, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '../app.css';
 	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.svg';
 	import AuthControls from '#lib/AuthControls.svelte';

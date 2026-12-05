@@ -103,12 +103,14 @@
 		{#if messages.length === 0}
 			<p>No messages yet.</p>
 		{:else}
-			<ul class="grid">
+			<ul class="messages">
 				{#each messages as message (message.id)}
 					<li>
-						<img src={message.url} alt="A drawing left in your inbox" />
-						<time datetime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time>
-						<button class="ds-button" onclick={(e) => deleteMessage(message)}>Delete</button>
+						<img class="picto-frame" src={message.url} alt="A drawing left in your inbox" />
+						<div class="meta">
+							<time datetime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time>
+							<button class="ds-button" onclick={() => deleteMessage(message)}>Delete</button>
+						</div>
 					</li>
 				{/each}
 			</ul>
@@ -137,23 +139,25 @@
 		padding: 0.35rem 0.6rem;
 	}
 
-	.grid {
+	/* One message per row, each drawing stretched to the full page width. */
+	.messages {
 		list-style: none;
 		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-		gap: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
 	}
 
-	.grid img {
-		width: 100%;
-		border: 1px solid #ddd;
-		image-rendering: pixelated;
+	.meta {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 0.5rem;
 	}
 
-	.grid time {
-		font-size: 0.8rem;
-		color: #666;
+	.meta time {
+		font-size: 1rem;
+		color: #555;
 	}
 
 	.error {

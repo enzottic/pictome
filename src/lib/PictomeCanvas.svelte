@@ -6,11 +6,11 @@
   let { actions }: { actions?: Snippet } = $props();
 
   const CANVAS_WIDTH = 228;
-  const CANVAS_HEIGHT = 80;
+  const CANVAS_HEIGHT = 128;
 
-  // 5 ruled lines of 16px. NDS12 is drawn on a 10-units-per-em pixel grid,
+  // 8 ruled lines of 16px. NDS12 is drawn on a 10-units-per-em pixel grid,
   // so at 10px each font pixel is exactly one canvas pixel.
-  const LINE_COUNT = 5;
+  const LINE_COUNT = 8;
   const LINE_HEIGHT = CANVAS_HEIGHT / LINE_COUNT;
   const FONT = '10px NDS12, monospace'; // monospace only if NDS12 fails to load
   const TEXT_LEFT = 3;
@@ -402,6 +402,7 @@
   </div>
 
   <canvas
+    class="picto-frame"
     bind:this={canvas}
     width={CANVAS_WIDTH}
     height={CANVAS_HEIGHT}
@@ -511,15 +512,6 @@
 
   canvas {
     grid-area: canvas;
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    height: auto;
-    border: 3px solid #a24bd6;
-    border-radius: 8px;
-    background: #fcfcfc;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
     touch-action: none;
     cursor: crosshair;
   }

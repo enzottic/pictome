@@ -12,6 +12,7 @@ import (
 
 type Server struct {
 	ddb     *dynamodb.Client
+	s3      *s3.Client
 	presign *s3.PresignClient
 	table   string
 	bucket  string
@@ -30,6 +31,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("PUT /api/me/handle", requireUser(s.handleSetHandle))
 	mux.Handle("GET /api/me/messages", requireUser(s.handleListMessages))
 	mux.Handle("GET /api/me/messages/{id}", requireUser(s.handleGetMessage))
+	mux.Handle("DELETE /api/me/messages/{id}", requireUser(s.handleDeleteMessage))
 
 	// Public: anyone with an inbox link can check it exists and leave a drawing.
 	mux.HandleFunc("GET /api/inbox/{handle}", s.handleGetInbox)

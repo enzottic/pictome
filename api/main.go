@@ -24,9 +24,11 @@ func main() {
 	// Used to fetch Clerk's public keys for verifying session tokens.
 	clerk.SetKey(requireEnv("CLERK_SECRET_KEY"))
 
+	s3Client := s3.NewFromConfig(cfg)
 	srv := &Server{
 		ddb:     dynamodb.NewFromConfig(cfg),
-		presign: s3.NewPresignClient(s3.NewFromConfig(cfg)),
+		s3:      s3Client,
+		presign: s3.NewPresignClient(s3Client),
 		table:   requireEnv("TABLE_NAME"),
 		bucket:  requireEnv("IMAGES_BUCKET"),
 	}

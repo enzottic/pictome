@@ -16,8 +16,6 @@ export class PictomeInfraStack extends cdk.Stack {
 
     const AWS_ACCOUNT_ID = 204801412833
 
-    // Single-table design: profiles (USER#), handle reservations (HANDLE#) and
-    // inbox messages (INBOX#) all live here, told apart by their key prefixes.
     const table = new dynamodb.TableV2(this, "table", {
       tableName: "Pictome",
       partitionKey: { name: "PK", type: dynamodb.AttributeType.STRING },
@@ -62,9 +60,6 @@ export class PictomeInfraStack extends cdk.Stack {
 
     const apiDomain = cdk.Fn.select(2, cdk.Fn.split("/", api.apiEndpoint));
 
-    // Serve index.html for app routes (paths without a file extension) so that
-    // deep links like /u/tyler work. Attached only to the S3 behavior, so API
-    // responses from /api/* are never rewritten.
     const spaRewrite = new CfFunction(this, "SpaRewrite", {
       runtime: FunctionRuntime.JS_2_0,
       code: FunctionCode.fromInline(`
@@ -104,7 +99,6 @@ export class PictomeInfraStack extends cdk.Stack {
     });
 
     new cdk.CfnOutput(this, "Url", { value: `https://${dist.distributionDomainName}` });
-    // For running the Go API locally against the deployed table and bucket.
     new cdk.CfnOutput(this, "TableName", { value: table.tableName });
     new cdk.CfnOutput(this, "ImagesBucketName", { value: imagesBucket.bucketName });
   }

@@ -37,6 +37,7 @@ func (s *Server) handleCreateMessage(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Size int64 `json:"size"` // exact byte size of the PNG
 	}
+
 	if !decodeJSON(w, r, &req) {
 		return
 	}
@@ -64,6 +65,7 @@ func (s *Server) handleCreateMessage(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+
 	item["PK"] = str("INBOX#" + owner)
 	item["SK"] = str("MSG#" + msg.ID)
 	if _, err := s.ddb.PutItem(ctx, &dynamodb.PutItemInput{TableName: &s.table, Item: item}); err != nil {
@@ -92,8 +94,6 @@ func (s *Server) handleCreateMessage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleListMessages returns the newest 50 messages in the signed-in user's
-// inbox, each with a short-lived image URL.
 func (s *Server) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	out, err := s.ddb.Query(ctx, &dynamodb.QueryInput{
@@ -116,12 +116,14 @@ func (s *Server) handleListMessages(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+
 	for i := range messages {
 		if messages[i].URL, err = s.imageURL(r, messages[i].S3Key); err != nil {
 			internalError(w, err)
 			return
 		}
 	}
+
 	writeJSON(w, http.StatusOK, map[string]any{"messages": messages})
 }
 
@@ -151,6 +153,38 @@ func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, msg)
+}
+
+func (s *Server) handleDeleteMessage(w http.ResponseWriter, r *http.Request) {
+	out, err := s.ddb.DeleteItem(r.Context(), &dynamodb.DeleteItemInput{
+		TableName:    &s.table,
+		Key:          key("INBOX#"+userID(r), "MSG#"+r.PathValue("id")),
+		ReturnValues: types.ReturnValueAllOld,
+	})
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	if out.Attributes == nil {
+		writeError(w, http.StatusNotFound, "message not found")
+		return
+	}
+
+	var msg Message
+	if err := attributevalue.UnmarshalMap(out.Attributes, &msg); err != nil {
+		internalError(w, err)
+		return
+	}
+
+	if _, err := s.s3.DeleteObject(r.Context(), &s3.DeleteObjectInput{
+		Bucket: &s.bucket,
+		Key:    &msg.S3Key,
+	}); err != nil {
+		internalError(w, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // imageURL creates a presigned GET URL, so the private bucket can be read

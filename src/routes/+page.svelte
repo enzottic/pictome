@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { apiFetch, auth, openSignIn } from '#lib/clerk.svelte.ts';
 
-	type Me = { userId: string; handle: string | null };
+	type Profile = { userId: string; handle: string | null };
 	type Message = { id: string; createdAt: string; url: string };
 
-	let me = $state<Me | null>(null);
+	let profile = $state<Profile | null>(null);
 	let messages = $state<Message[]>([]);
 	let handleInput = $state('');
 	let saving = $state(false);
@@ -16,24 +16,24 @@
 
 	$effect(() => {
 		if (signedInId) {
-			loadMe();
+			loadProfile();
 		} else {
-			me = null;
+			profile = null;
 			messages = [];
 		}
 	});
 
-	const inboxLink = $derived(me?.handle ? `${location.origin}/u/${me.handle}` : null);
+	const inboxLink = $derived(profile?.handle ? `${location.origin}/u/${profile.handle}` : null);
 
-	async function loadMe() {
+	async function loadProfile() {
 		error = null;
 		const res = await apiFetch('/api/me');
 		if (!res.ok) {
 			error = 'Could not load your profile.';
 			return;
 		}
-		me = await res.json();
-		if (me?.handle) await loadMessages();
+		profile = await res.json();
+		if (profile?.handle) await loadMessages();
 	}
 
 	async function loadMessages() {
@@ -56,9 +56,19 @@
 			error = body.error ?? 'Could not save your handle.';
 			return;
 		}
-		me = { userId: body.userId, handle: body.handle };
+		profile = { userId: body.userId, handle: body.handle };
 		await loadMessages();
 	}
+
+	async function deleteMessage(message: Message) {
+     	const res = await apiFetch(`/api/me/messages/${message.id}`, {
+          method: 'DELETE',
+          headers: {'Content-Type': 'application/json'},
+      })
+
+		if (res.ok) messages = messages.filter((m) => m.id !== message.id)
+	}
+
 </script>
 
 <main>
@@ -68,9 +78,9 @@
 		<h1>pictome</h1>
 		<p>Get an inbox your friends can leave doodles in.</p>
 		<button type="button" onclick={openSignIn}>Sign in to get yours</button>
-	{:else if !me}
+	{:else if !profile}
 		<p>Loading…</p>
-	{:else if !me.handle}
+	{:else if !profile.handle}
 		<h1>Pick your handle</h1>
 		<p>Your inbox link will be <code>{location.origin}/u/<strong>{handleInput || 'yourname'}</strong></code></p>
 		<form onsubmit={claimHandle}>
@@ -98,6 +108,7 @@
 					<li>
 						<img src={message.url} alt="A drawing left in your inbox" />
 						<time datetime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time>
+						<button onclick={(e) => deleteMessage(message)}>Delete</button>
 					</li>
 				{/each}
 			</ul>

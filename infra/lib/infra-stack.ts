@@ -10,17 +10,23 @@ import { AllowedMethods, CachePolicy, Distribution, Function as CfFunction, Func
 import { HttpOrigin, S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { BucketDeployment, Source } from 'aws-cdk-lib/aws-s3-deployment';
 
-export class InfraStack extends cdk.Stack {
+export class PictomeInfraStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
 
+    const AWS_ACCOUNT_ID = 204801412833
+
+    // Single-table design: profiles (USER#), handle reservations (HANDLE#) and
+    // inbox messages (INBOX#) all live here, told apart by their key prefixes.
     const table = new dynamodb.TableV2(this, "table", {
+      tableName: "Pictome",
       partitionKey: { name: "PK", type: dynamodb.AttributeType.STRING },
       sortKey: { name: "SK", type: dynamodb.AttributeType.STRING },
       removalPolicy: cdk.RemovalPolicy.DESTROY
     });
 
     const imagesBucket = new Bucket(this, "images", {
+      bucketName: `pictome-images-bucket-${AWS_ACCOUNT_ID}`,
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
       cors: [{
         allowedMethods: [HttpMethods.PUT],

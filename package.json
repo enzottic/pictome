@@ -23,5 +23,8 @@
 		"svelte-check": "^4.7.8",
 		"typescript": "^6.0.3",
 		"vite": "^8.3.8"
+	},
+	"dependencies": {
+		"@clerk/clerk-js": "^6.50.1"
 	}
 }

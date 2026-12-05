@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
+	"github.com/clerk/clerk-sdk-go/v2"
 )
 
 func main() {
@@ -19,6 +20,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("load aws config: %v", err)
 	}
+
+	// Used to fetch Clerk's public keys for verifying session tokens.
+	clerk.SetKey(requireEnv("CLERK_SECRET_KEY"))
 
 	srv := &Server{
 		ddb:     dynamodb.NewFromConfig(cfg),

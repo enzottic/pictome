@@ -38,6 +38,7 @@ export class InfraStack extends cdk.Stack {
       environment: {
         TABLE_NAME: table.tableName,
         IMAGES_BUCKET: imagesBucket.bucketName,
+        CLERK_SECRET_KEY: cdk.SecretValue.secretsManager("pictome/clerk-secret-key").unsafeUnwrap(),
       },
     });
     table.grantReadWriteData(fn);

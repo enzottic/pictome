@@ -1,2 +1,152 @@
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
+<script lang="ts">
+	import { apiFetch, auth, openSignIn } from '#lib/clerk.svelte.ts';
+
+	type Me = { userId: string; handle: string | null };
+	type Message = { id: string; createdAt: string; url: string };
+
+	let me = $state<Me | null>(null);
+	let messages = $state<Message[]>([]);
+	let handleInput = $state('');
+	let saving = $state(false);
+	let error = $state<string | null>(null);
+
+	// Only refetch when the signed-in user actually changes (Clerk replaces the
+	// user object on any update, but the ID stays the same).
+	const signedInId = $derived(auth.user?.id ?? null);
+
+	$effect(() => {
+		if (signedInId) {
+			loadMe();
+		} else {
+			me = null;
+			messages = [];
+		}
+	});
+
+	const inboxLink = $derived(me?.handle ? `${location.origin}/u/${me.handle}` : null);
+
+	async function loadMe() {
+		error = null;
+		const res = await apiFetch('/api/me');
+		if (!res.ok) {
+			error = 'Could not load your profile.';
+			return;
+		}
+		me = await res.json();
+		if (me?.handle) await loadMessages();
+	}
+
+	async function loadMessages() {
+		const res = await apiFetch('/api/me/messages');
+		if (res.ok) messages = (await res.json()).messages;
+	}
+
+	async function claimHandle(event: SubmitEvent) {
+		event.preventDefault();
+		saving = true;
+		error = null;
+		const res = await apiFetch('/api/me/handle', {
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ handle: handleInput })
+		});
+		saving = false;
+		const body = await res.json();
+		if (!res.ok) {
+			error = body.error ?? 'Could not save your handle.';
+			return;
+		}
+		me = { userId: body.userId, handle: body.handle };
+		await loadMessages();
+	}
+</script>
+
+<main>
+	{#if !auth.loaded}
+		<!-- waiting for Clerk -->
+	{:else if !auth.user}
+		<h1>pictome</h1>
+		<p>Get an inbox your friends can leave doodles in.</p>
+		<button type="button" onclick={openSignIn}>Sign in to get yours</button>
+	{:else if !me}
+		<p>Loading…</p>
+	{:else if !me.handle}
+		<h1>Pick your handle</h1>
+		<p>Your inbox link will be <code>{location.origin}/u/<strong>{handleInput || 'yourname'}</strong></code></p>
+		<form onsubmit={claimHandle}>
+			<input
+				bind:value={handleInput}
+				placeholder="yourname"
+				pattern="[a-z0-9_]{'{3,20}'}"
+				title="3-20 characters: a-z, 0-9 and _"
+				autocapitalize="none"
+				autocomplete="off"
+				required
+			/>
+			<button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Claim'}</button>
+		</form>
+	{:else}
+		<h1>Your inbox</h1>
+		<p>Share this link: <a href={inboxLink}>{inboxLink}</a></p>
+		<button type="button" onclick={loadMessages}>Refresh</button>
+
+		{#if messages.length === 0}
+			<p>No messages yet.</p>
+		{:else}
+			<ul class="grid">
+				{#each messages as message (message.id)}
+					<li>
+						<img src={message.url} alt="A drawing left in your inbox" />
+						<time datetime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	{/if}
+
+	{#if error}
+		<p class="error">{error}</p>
+	{/if}
+</main>
+
+<style>
+	main {
+		max-width: 48rem;
+		margin: 0 auto;
+		padding: 1.5rem 1rem;
+	}
+
+	form {
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	input,
+	button {
+		font: inherit;
+		padding: 0.35rem 0.6rem;
+	}
+
+	.grid {
+		list-style: none;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+		gap: 1rem;
+	}
+
+	.grid img {
+		width: 100%;
+		border: 1px solid #ddd;
+		image-rendering: pixelated;
+	}
+
+	.grid time {
+		font-size: 0.8rem;
+		color: #666;
+	}
+
+	.error {
+		color: #b00020;
+	}
+</style>

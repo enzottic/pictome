@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -14,49 +15,57 @@ import (
 )
 
 const (
-	maxImageBytes   = 1_000_000 // 1 MiB
+	maxImageBytes   = 1_000_000 // 1 MB
 	uploadURLExpiry = 5 * time.Minute
 	imageURLExpiry  = 15 * time.Minute
-
-	// later will be partitioned per inbox (PK=INBOX#<userId>)
-	imagesPK = "IMAGES"
 )
 
-// Image is stored at PK=IMAGES, SK=<ulid>. ULIDs sort by time, so querying
-// the partition in reverse gives newest first. The PNG itself is in S3.
-type Image struct {
+// Message is stored at PK=INBOX#<userId>, SK=MSG#<ulid>, where userId is the
+// inbox owner's Clerk ID. ULIDs sort by time, so querying the partition in
+// reverse gives newest first. The PNG itself is in S3.
+type Message struct {
 	ID        string    `dynamodbav:"id" json:"id"`
 	S3Key     string    `dynamodbav:"s3Key" json:"-"`
 	CreatedAt time.Time `dynamodbav:"createdAt" json:"createdAt"`
 	URL       string    `dynamodbav:"-" json:"url,omitempty"`
 }
 
-func (s *Server) handleCreateImage(w http.ResponseWriter, r *http.Request) {
+// handleCreateMessage is public: anyone with the link can leave a drawing.
+// It records the message and returns a presigned URL that the browser uploads
+// the PNG to directly.
+func (s *Server) handleCreateMessage(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Size int64 `json:"size"`
+		Size int64 `json:"size"` // exact byte size of the PNG
 	}
-
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-
 	if req.Size <= 0 || req.Size > maxImageBytes {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("size must be 1-%d bytes", maxImageBytes))
 		return
 	}
 
 	ctx := r.Context()
-	img := Image{ID: ulid.Make().String(), CreatedAt: time.Now().UTC()}
-	img.S3Key = "images/" + img.ID + ".png"
-
-	item, err := attributevalue.MarshalMap(img)
+	owner, err := s.lookupHandle(ctx, strings.ToLower(r.PathValue("handle")))
 	if err != nil {
 		internalError(w, err)
 		return
 	}
+	if owner == "" {
+		writeError(w, http.StatusNotFound, "no inbox with that handle")
+		return
+	}
 
-	item["PK"] = str(imagesPK)
-	item["SK"] = str(img.ID)
+	msg := Message{ID: ulid.Make().String(), CreatedAt: time.Now().UTC()}
+	msg.S3Key = "inbox/" + owner + "/" + msg.ID + ".png"
+
+	item, err := attributevalue.MarshalMap(msg)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	item["PK"] = str("INBOX#" + owner)
+	item["SK"] = str("MSG#" + msg.ID)
 	if _, err := s.ddb.PutItem(ctx, &dynamodb.PutItemInput{TableName: &s.table, Item: item}); err != nil {
 		internalError(w, err)
 		return
@@ -66,7 +75,7 @@ func (s *Server) handleCreateImage(w http.ResponseWriter, r *http.Request) {
 	// the browser sends exactly those values, which enforces the size limit.
 	upload, err := s.presign.PresignPutObject(ctx, &s3.PutObjectInput{
 		Bucket:        &s.bucket,
-		Key:           &img.S3Key,
+		Key:           &msg.S3Key,
 		ContentType:   aws.String("image/png"),
 		ContentLength: aws.Int64(req.Size),
 	}, s3.WithPresignExpires(uploadURLExpiry))
@@ -76,74 +85,72 @@ func (s *Server) handleCreateImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"id":        img.ID,
+		"id":        msg.ID,
 		"uploadUrl": upload.URL,
 		"method":    upload.Method,
 		"headers":   map[string]string{"Content-Type": "image/png"},
 	})
 }
 
-func (s *Server) handleListImages(w http.ResponseWriter, r *http.Request) {
+// handleListMessages returns the newest 50 messages in the signed-in user's
+// inbox, each with a short-lived image URL.
+func (s *Server) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-
 	out, err := s.ddb.Query(ctx, &dynamodb.QueryInput{
-		TableName:                 &s.table,
-		KeyConditionExpression:    aws.String("PK = :pk"),
-		ExpressionAttributeValues: map[string]types.AttributeValue{":pk": str(imagesPK)},
-		ScanIndexForward:          aws.Bool(false), // newest first
-		Limit:                     aws.Int32(50),
+		TableName:              &s.table,
+		KeyConditionExpression: aws.String("PK = :pk AND begins_with(SK, :msg)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk":  str("INBOX#" + userID(r)),
+			":msg": str("MSG#"),
+		},
+		ScanIndexForward: aws.Bool(false), // newest first
+		Limit:            aws.Int32(50),
 	})
 	if err != nil {
 		internalError(w, err)
 		return
 	}
 
-	images := []Image{}
-	if err := attributevalue.UnmarshalListOfMaps(out.Items, &images); err != nil {
+	messages := []Message{}
+	if err := attributevalue.UnmarshalListOfMaps(out.Items, &messages); err != nil {
 		internalError(w, err)
 		return
 	}
-
-	for i := range images {
-		if images[i].URL, err = s.imageURL(r, images[i].S3Key); err != nil {
+	for i := range messages {
+		if messages[i].URL, err = s.imageURL(r, messages[i].S3Key); err != nil {
 			internalError(w, err)
 			return
 		}
 	}
-
-	writeJSON(w, http.StatusOK, map[string]any{"images": images})
+	writeJSON(w, http.StatusOK, map[string]any{"messages": messages})
 }
 
-func (s *Server) handleGetImage(w http.ResponseWriter, r *http.Request) {
+// handleGetMessage returns one message from the signed-in user's inbox. The
+// key includes their own user ID, so nobody can read another inbox by ID.
+func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {
 	out, err := s.ddb.GetItem(r.Context(), &dynamodb.GetItemInput{
 		TableName: &s.table,
-		Key: map[string]types.AttributeValue{
-			"PK": str(imagesPK),
-			"SK": str(r.PathValue("id")),
-		},
+		Key:       key("INBOX#"+userID(r), "MSG#"+r.PathValue("id")),
 	})
 	if err != nil {
 		internalError(w, err)
 		return
 	}
-
 	if out.Item == nil {
-		writeError(w, http.StatusNotFound, "image not found")
+		writeError(w, http.StatusNotFound, "message not found")
 		return
 	}
 
-	var img Image
-	if err := attributevalue.UnmarshalMap(out.Item, &img); err != nil {
+	var msg Message
+	if err := attributevalue.UnmarshalMap(out.Item, &msg); err != nil {
 		internalError(w, err)
 		return
 	}
-
-	if img.URL, err = s.imageURL(r, img.S3Key); err != nil {
+	if msg.URL, err = s.imageURL(r, msg.S3Key); err != nil {
 		internalError(w, err)
 		return
 	}
-
-	writeJSON(w, http.StatusOK, img)
+	writeJSON(w, http.StatusOK, msg)
 }
 
 // imageURL creates a presigned GET URL, so the private bucket can be read
@@ -158,5 +165,3 @@ func (s *Server) imageURL(r *http.Request, key string) (string, error) {
 	}
 	return req.URL, nil
 }
-
-func str(v string) types.AttributeValue { return &types.AttributeValueMemberS{Value: v} }

@@ -10,6 +10,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.74.4
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.117.1
 	github.com/awslabs/aws-lambda-go-api-proxy v0.16.2
+	github.com/clerk/clerk-sdk-go/v2 v2.11.1
 	github.com/oklog/ulid/v2 v2.1.2
 )
 
@@ -31,4 +32,5 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.44.8 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.54.0 // indirect
 	github.com/aws/smithy-go v1.28.11 // indirect
+	github.com/go-jose/go-jose/v4 v4.1.6 // indirect
 )

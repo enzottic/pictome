@@ -25,9 +25,15 @@ func (s *Server) Routes() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 
-	mux.HandleFunc("POST /api/images", s.handleCreateImage)
-	mux.HandleFunc("GET /api/images", s.handleListImages)
-	mux.HandleFunc("GET /api/images/{id}", s.handleGetImage)
+	// Signed-in user (Clerk): profile, handle and their own inbox.
+	mux.Handle("GET /api/me", requireUser(s.handleGetMe))
+	mux.Handle("PUT /api/me/handle", requireUser(s.handleSetHandle))
+	mux.Handle("GET /api/me/messages", requireUser(s.handleListMessages))
+	mux.Handle("GET /api/me/messages/{id}", requireUser(s.handleGetMessage))
+
+	// Public: anyone with an inbox link can check it exists and leave a drawing.
+	mux.HandleFunc("GET /api/inbox/{handle}", s.handleGetInbox)
+	mux.HandleFunc("POST /api/inbox/{handle}/messages", s.handleCreateMessage)
 
 	return logRequests(mux)
 }

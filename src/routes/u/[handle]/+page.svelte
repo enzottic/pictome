@@ -54,7 +54,7 @@
 		<h1>No inbox here</h1>
 		<p>Nobody has the handle <strong>{params.handle}</strong>.</p>
 	{:else}
-		<h1>Leave a doodle for {params.handle}</h1>
+		<h1>Leave a Picto for {params.handle}</h1>
 
 		<PictomeCanvas bind:this={pictome}>
 			{#snippet actions()}

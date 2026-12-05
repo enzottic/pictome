@@ -6,6 +6,16 @@
 	font-display: swap;
 }
 
+/* PictoChat-style pixel font for the canvas and symbol keyboard.
+   NDS12 by Caveras, CC BY-NC-SA 3.0 (license in static/fonts/nds12/). */
+@font-face {
+	font-family: 'NDS12';
+	src: url('/fonts/nds12/NDS12.woff') format('woff');
+	font-weight: normal;
+	font-style: normal;
+	font-display: block;
+}
+
 body {
 	font-family: 'Nintendo DS BIOS', system-ui, sans-serif;
 }

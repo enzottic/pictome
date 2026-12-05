@@ -24,6 +24,11 @@
 
 {@render children()}
 
+<footer>
+	<a href="https://fontstruct.com/fontstructors/caveras">NDS12</a> font by Caveras,
+	<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>
+</footer>
+
 <style>
 	header {
 		display: flex;
@@ -33,7 +38,20 @@
 		border-bottom: 1px solid #eee;
 	}
 
+	footer {
+		padding: 2rem 1rem 1rem;
+		text-align: center;
+		font-size: 0.75rem;
+		color: #888;
+	}
+
+	footer a {
+		color: inherit;
+	}
+
+	/* Big like a heading, without being one (each page has its own h1). */
 	.brand {
+		font-size: 1.5rem;
 		font-weight: 600;
 		text-decoration: none;
 		color: inherit;

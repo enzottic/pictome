@@ -76,7 +76,7 @@
 		<!-- waiting for Clerk -->
 	{:else if !auth.user}
 		<h1>pictome</h1>
-		<p>Get an inbox your friends can leave doodles in.</p>
+		<p>Get an inbox your friends can leave Pictos in.</p>
 		<button type="button" class="ds-button" onclick={openSignIn}>Sign in to get yours</button>
 	{:else if !profile}
 		<p>Loading…</p>

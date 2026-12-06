@@ -48,6 +48,11 @@ export class PictomeInfraStack extends cdk.Stack {
       autoDeleteObjects: true,
     });
 
+    // After `put-secret-value`, set this to the new AWSCURRENT version id.
+    // CloudFormation won't update the Lambda when only a resolved secret
+    // changes, so the id also goes in CLERK_SECRET_VERSION to force it.
+    const clerkSecretVersion = "e9f161de-70a9-4a19-b54b-e8cf7599c9a7";
+
     const fn = new GoFunction(this, "Api", {
       entry: "../api",
       runtime: Runtime.PROVIDED_AL2023,
@@ -57,7 +62,10 @@ export class PictomeInfraStack extends cdk.Stack {
         HANDLES_TABLE_NAME: handlesTable.tableName,
         MESSAGES_TABLE_NAME: messagesTable.tableName,
         IMAGES_BUCKET: imagesBucket.bucketName,
-        CLERK_SECRET_KEY: cdk.SecretValue.secretsManager("pictome/clerk-secret-key").unsafeUnwrap(),
+        CLERK_SECRET_KEY: cdk.SecretValue.secretsManager("pictome/clerk-secret-key", {
+          versionId: clerkSecretVersion,
+        }).unsafeUnwrap(),
+        CLERK_SECRET_VERSION: clerkSecretVersion,
       },
     });
 

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { apiFetch, auth, openSignIn } from '#lib/clerk.svelte.ts';
-	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
-	import PageLoading from '#lib/PageLoading.svelte';
-	import PictoImage from '#lib/PictoImage.svelte';
-	import PixelCheck from '#lib/PixelCheck.svelte';
-	import PixelTrash from '#lib/PixelTrash.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import PageLoading from '#lib/components/PageLoading.svelte';
+	import PictoImage from '#lib/components/PictoImage.svelte';
+	import PixelCheck from '#lib/components/PixelCheck.svelte';
+	import PixelTrash from '#lib/components/PixelTrash.svelte';
 
 	type Profile = { userId: string; handle: string | null };
 	type Message = { id: string; createdAt: string; url: string };

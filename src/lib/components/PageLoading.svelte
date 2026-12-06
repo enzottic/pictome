@@ -1,5 +1,5 @@
 <script lang="ts">
-	import PixelSpinner from '#lib/PixelSpinner.svelte';
+	import PixelSpinner from '#lib/components/PixelSpinner.svelte';
 </script>
 
 <div class="loading" role="status">

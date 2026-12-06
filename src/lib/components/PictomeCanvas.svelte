@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import PictoKeyboard from './PictoKeyboard.svelte';
-  import { FRAME_COLORS, frameColor } from './frames.ts';
+  import { FRAME_COLORS, frameColor } from '#lib/frames.ts';
 
   // `actions` renders extra buttons (e.g. Send) in the column right of the keyboard, above Clear.
   // `overlay` renders centered on top of the canvas and never blocks drawing.

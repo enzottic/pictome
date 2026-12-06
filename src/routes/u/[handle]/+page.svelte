@@ -1,8 +1,8 @@
 <script lang="ts">
-	import PageLoading from '#lib/PageLoading.svelte';
-	import PictomeCanvas from '#lib/PictomeCanvas.svelte';
-	import PixelCheck from '#lib/PixelCheck.svelte';
-	import PixelSpinner from '#lib/PixelSpinner.svelte';
+	import PageLoading from '#lib/components/PageLoading.svelte';
+	import PictomeCanvas from '#lib/components/PictomeCanvas.svelte';
+	import PixelCheck from '#lib/components/PixelCheck.svelte';
+	import PixelSpinner from '#lib/components/PixelSpinner.svelte';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();

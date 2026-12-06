@@ -20,11 +20,9 @@ const (
 	imageURLExpiry  = 15 * time.Minute
 )
 
-// Message is stored at PK=INBOX#<userId>, SK=MSG#<ulid>, where userId is the
-// inbox owner's Clerk ID. ULIDs sort by time, so querying the partition in
-// reverse gives newest first. The PNG itself is in S3.
 type Message struct {
 	ID        string    `dynamodbav:"id" json:"id"`
+	UserId    string    `dynamodbav:"userId" json:"userId"` // user that this message is in the inbox of
 	S3Key     string    `dynamodbav:"s3Key" json:"-"`
 	CreatedAt time.Time `dynamodbav:"createdAt" json:"createdAt"`
 	URL       string    `dynamodbav:"-" json:"url,omitempty"`
@@ -41,6 +39,7 @@ func (s *Server) handleCreateMessage(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+
 	if req.Size <= 0 || req.Size > maxImageBytes {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("size must be 1-%d bytes", maxImageBytes))
 		return
@@ -57,7 +56,7 @@ func (s *Server) handleCreateMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	msg := Message{ID: ulid.Make().String(), CreatedAt: time.Now().UTC()}
+	msg := Message{ID: ulid.Make().String(), UserId: owner, CreatedAt: time.Now().UTC()}
 	msg.S3Key = "inbox/" + owner + "/" + msg.ID + ".png"
 
 	item, err := attributevalue.MarshalMap(msg)
@@ -66,9 +65,7 @@ func (s *Server) handleCreateMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item["PK"] = str("INBOX#" + owner)
-	item["SK"] = str("MSG#" + msg.ID)
-	if _, err := s.ddb.PutItem(ctx, &dynamodb.PutItemInput{TableName: &s.table, Item: item}); err != nil {
+	if _, err := s.ddb.PutItem(ctx, &dynamodb.PutItemInput{TableName: &s.messagesTable, Item: item}); err != nil {
 		internalError(w, err)
 		return
 	}
@@ -97,11 +94,10 @@ func (s *Server) handleCreateMessage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	out, err := s.ddb.Query(ctx, &dynamodb.QueryInput{
-		TableName:              &s.table,
-		KeyConditionExpression: aws.String("PK = :pk AND begins_with(SK, :msg)"),
+		TableName:              &s.messagesTable,
+		KeyConditionExpression: aws.String("userId = :uid"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":pk":  str("INBOX#" + userID(r)),
-			":msg": str("MSG#"),
+			":uid": str(userID(r)),
 		},
 		ScanIndexForward: aws.Bool(false), // newest first
 		Limit:            aws.Int32(50),
@@ -127,12 +123,13 @@ func (s *Server) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"messages": messages})
 }
 
-// handleGetMessage returns one message from the signed-in user's inbox. The
-// key includes their own user ID, so nobody can read another inbox by ID.
 func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {
 	out, err := s.ddb.GetItem(r.Context(), &dynamodb.GetItemInput{
-		TableName: &s.table,
-		Key:       key("INBOX#"+userID(r), "MSG#"+r.PathValue("id")),
+		TableName: &s.messagesTable,
+		Key: map[string]types.AttributeValue{
+			"id":     str(r.PathValue("id")),
+			"userId": str(userID(r)),
+		},
 	})
 	if err != nil {
 		internalError(w, err)
@@ -157,8 +154,11 @@ func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteMessage(w http.ResponseWriter, r *http.Request) {
 	out, err := s.ddb.DeleteItem(r.Context(), &dynamodb.DeleteItemInput{
-		TableName:    &s.table,
-		Key:          key("INBOX#"+userID(r), "MSG#"+r.PathValue("id")),
+		TableName: &s.messagesTable,
+		Key: map[string]types.AttributeValue{
+			"id":     str(r.PathValue("id")),
+			"userId": str(userID(r)),
+		},
 		ReturnValues: types.ReturnValueAllOld,
 	})
 	if err != nil {

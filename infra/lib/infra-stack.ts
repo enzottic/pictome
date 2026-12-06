@@ -1,5 +1,4 @@
 import * as cdk from 'aws-cdk-lib/core';
-import * as dynamodb from 'aws-cdk-lib/aws-dynamodb'
 import { Construct } from 'constructs';
 import { BlockPublicAccess, Bucket, HttpMethods } from 'aws-cdk-lib/aws-s3';
 import { GoFunction } from '@aws-cdk/aws-lambda-go-alpha';
@@ -9,6 +8,7 @@ import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations
 import { AllowedMethods, CachePolicy, Distribution, Function as CfFunction, FunctionCode, FunctionEventType, FunctionRuntime, OriginRequestPolicy, ViewerProtocolPolicy } from 'aws-cdk-lib/aws-cloudfront';
 import { HttpOrigin, S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { BucketDeployment, Source } from 'aws-cdk-lib/aws-s3-deployment';
+import { AttributeType, TableV2 } from 'aws-cdk-lib/aws-dynamodb';
 
 export class PictomeInfraStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -16,10 +16,22 @@ export class PictomeInfraStack extends cdk.Stack {
 
     const AWS_ACCOUNT_ID = 204801412833
 
-    const table = new dynamodb.TableV2(this, "table", {
-      tableName: "Pictome",
-      partitionKey: { name: "PK", type: dynamodb.AttributeType.STRING },
-      sortKey: { name: "SK", type: dynamodb.AttributeType.STRING },
+    const usersTable = new TableV2(this, "usersTable", {
+      tableName: "users",
+      partitionKey: { name: "userId", type: AttributeType.STRING },
+      removalPolicy: cdk.RemovalPolicy.DESTROY
+    });
+
+    const handlesTable = new TableV2(this, "handlesTable", {
+      tableName: "handles",
+      partitionKey: { name: "handle", type: AttributeType.STRING },
+      removalPolicy: cdk.RemovalPolicy.DESTROY
+    });
+
+    const messagesTable = new TableV2(this, "messagesTable", {
+      tableName: "messages",
+      partitionKey: { name: "userId", type: AttributeType.STRING }, // inbox owner
+      sortKey: { name: "id", type: AttributeType.STRING },
       removalPolicy: cdk.RemovalPolicy.DESTROY
     });
 
@@ -40,14 +52,18 @@ export class PictomeInfraStack extends cdk.Stack {
       runtime: Runtime.PROVIDED_AL2023,
       architecture: Architecture.ARM_64,
       environment: {
-        TABLE_NAME: table.tableName,
+        USERS_TABLE_NAME: usersTable.tableName,
+        HANDLES_TABLE_NAME: handlesTable.tableName,
+        MESSAGES_TABLE_NAME: messagesTable.tableName,
         IMAGES_BUCKET: imagesBucket.bucketName,
         CLERK_SECRET_KEY: cdk.SecretValue.secretsManager("pictome/clerk-secret-key").unsafeUnwrap(),
       },
     });
-    table.grantReadWriteData(fn);
-    imagesBucket.grantReadWrite(fn);
 
+    usersTable.grantReadWriteData(fn);
+    handlesTable.grantReadWriteData(fn);
+    messagesTable.grantReadWriteData(fn);
+    imagesBucket.grantReadWrite(fn);
 
     const api = new HttpApi(this, "HttpApi", {
       defaultIntegration: new HttpLambdaIntegration("ApiIntegration", fn),
@@ -99,7 +115,9 @@ export class PictomeInfraStack extends cdk.Stack {
     });
 
     new cdk.CfnOutput(this, "Url", { value: `https://${dist.distributionDomainName}` });
-    new cdk.CfnOutput(this, "TableName", { value: table.tableName });
+    new cdk.CfnOutput(this, "UsersTableName", { value: usersTable.tableName });
+    new cdk.CfnOutput(this, "HandlesTableName", { value: handlesTable.tableName });
+    new cdk.CfnOutput(this, "MessagesTableName", { value: messagesTable.tableName });
     new cdk.CfnOutput(this, "ImagesBucketName", { value: imagesBucket.bucketName });
   }
 }

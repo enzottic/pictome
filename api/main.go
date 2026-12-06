@@ -26,11 +26,13 @@ func main() {
 
 	s3Client := s3.NewFromConfig(cfg)
 	srv := &Server{
-		ddb:     dynamodb.NewFromConfig(cfg),
-		s3:      s3Client,
-		presign: s3.NewPresignClient(s3Client),
-		table:   requireEnv("TABLE_NAME"),
-		bucket:  requireEnv("IMAGES_BUCKET"),
+		ddb:           dynamodb.NewFromConfig(cfg),
+		s3:            s3Client,
+		presign:       s3.NewPresignClient(s3Client),
+		usersTable:    requireEnv("USERS_TABLE_NAME"),
+		handlesTable:  requireEnv("HANDLES_TABLE_NAME"),
+		messagesTable: requireEnv("MESSAGES_TABLE_NAME"),
+		bucket:        requireEnv("IMAGES_BUCKET"),
 	}
 	handler := srv.Routes()
 

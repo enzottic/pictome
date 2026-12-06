@@ -23,13 +23,6 @@ var reservedHandles = map[string]bool{
 	"pictome": true, "support": true, "system": true,
 }
 
-// Profile is stored at PK=USER#<userId>, SK=PROFILE. It only exists once the
-// user has claimed a handle.
-//
-// The handle itself is reserved by a second item, PK=HANDLE#<handle>,
-// SK=HANDLE, holding the user ID. That item is how a link like /u/tyler finds
-// the right inbox, and its "must not already exist" condition is what stops
-// two people from claiming the same handle.
 type Profile struct {
 	UserID    string    `dynamodbav:"userId" json:"userId"`
 	Handle    string    `dynamodbav:"handle" json:"handle"`
@@ -95,28 +88,22 @@ func (s *Server) handleSetHandle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	profileItem["PK"] = str("USER#" + uid)
-	profileItem["SK"] = str("PROFILE")
-
-	// All of these succeed together or none of them happen.
 	items := []types.TransactWriteItem{
 		// 0: reserve the new handle, failing if someone already has it.
 		{Put: &types.Put{
-			TableName: &s.table,
+			TableName: &s.handlesTable,
 			Item: map[string]types.AttributeValue{
-				"PK":     str("HANDLE#" + handle),
-				"SK":     str("HANDLE"),
+				"handle": str(handle),
 				"userId": str(uid),
 			},
-			ConditionExpression: aws.String("attribute_not_exists(PK)"),
+			ConditionExpression: aws.String("attribute_not_exists(handle)"),
 		}},
 	}
 
-	// 1: write the profile, failing if it changed since we read it (for
-	// example, two tabs claiming handles at the same time).
-	profilePut := &types.Put{TableName: &s.table, Item: profileItem}
+	// 1: write the profile, failing if it changed since we read it
+	profilePut := &types.Put{TableName: &s.usersTable, Item: profileItem}
 	if current == nil {
-		profilePut.ConditionExpression = aws.String("attribute_not_exists(PK)")
+		profilePut.ConditionExpression = aws.String("attribute_not_exists(userId)") // only insert if userID does not already exist
 	} else {
 		profilePut.ConditionExpression = aws.String("handle = :old")
 		profilePut.ExpressionAttributeValues = map[string]types.AttributeValue{":old": str(current.Handle)}
@@ -126,8 +113,10 @@ func (s *Server) handleSetHandle(w http.ResponseWriter, r *http.Request) {
 	// 2: release the old handle, if there was one.
 	if current != nil {
 		items = append(items, types.TransactWriteItem{Delete: &types.Delete{
-			TableName: &s.table,
-			Key:       key("HANDLE#"+current.Handle, "HANDLE"),
+			TableName: &s.handlesTable,
+			Key: map[string]types.AttributeValue{
+				"handle": str(current.Handle),
+			},
 		}})
 	}
 
@@ -172,8 +161,10 @@ func (s *Server) handleGetInbox(w http.ResponseWriter, r *http.Request) {
 // claimed is always seen.
 func (s *Server) getProfile(ctx context.Context, uid string) (*Profile, error) {
 	out, err := s.ddb.GetItem(ctx, &dynamodb.GetItemInput{
-		TableName:      &s.table,
-		Key:            key("USER#"+uid, "PROFILE"),
+		TableName: &s.usersTable,
+		Key: map[string]types.AttributeValue{
+			"userId": str(uid),
+		},
 		ConsistentRead: aws.Bool(true),
 	})
 	if err != nil || out.Item == nil {
@@ -186,18 +177,21 @@ func (s *Server) getProfile(ctx context.Context, uid string) (*Profile, error) {
 	return &p, nil
 }
 
-// lookupHandle returns the user ID that owns a handle, or "" if no one does.
 func (s *Server) lookupHandle(ctx context.Context, handle string) (string, error) {
 	if !handlePattern.MatchString(handle) {
-		return "", nil // can't exist, so skip the database call
+		return "", nil
 	}
+
 	out, err := s.ddb.GetItem(ctx, &dynamodb.GetItemInput{
-		TableName: &s.table,
-		Key:       key("HANDLE#"+handle, "HANDLE"),
+		TableName: &s.handlesTable,
+		Key: map[string]types.AttributeValue{
+			"handle": str(handle),
+		},
 	})
 	if err != nil || out.Item == nil {
 		return "", err
 	}
+
 	var item struct {
 		UserID string `dynamodbav:"userId"`
 	}
@@ -206,7 +200,3 @@ func (s *Server) lookupHandle(ctx context.Context, handle string) (string, error
 }
 
 func str(v string) types.AttributeValue { return &types.AttributeValueMemberS{Value: v} }
-
-func key(pk, sk string) map[string]types.AttributeValue {
-	return map[string]types.AttributeValue{"PK": str(pk), "SK": str(sk)}
-}

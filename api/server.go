@@ -11,11 +11,13 @@ import (
 )
 
 type Server struct {
-	ddb     *dynamodb.Client
-	s3      *s3.Client
-	presign *s3.PresignClient
-	table   string
-	bucket  string
+	ddb           *dynamodb.Client
+	s3            *s3.Client
+	presign       *s3.PresignClient
+	usersTable    string
+	handlesTable  string
+	messagesTable string
+	bucket        string
 }
 
 // Routes keep the /api prefix because CloudFront forwards the full path.

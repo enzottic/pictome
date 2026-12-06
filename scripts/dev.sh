@@ -30,11 +30,15 @@ stack_output() {
 	aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \
 		--query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
 }
-TABLE_NAME="$(stack_output TableName)"
+USERS_TABLE_NAME="$(stack_output UsersTableName)"
+HANDLES_TABLE_NAME="$(stack_output HandlesTableName)"
+MESSAGES_TABLE_NAME="$(stack_output MessagesTableName)"
 IMAGES_BUCKET="$(stack_output ImagesBucketName)"
-if [[ -z "$TABLE_NAME" || "$TABLE_NAME" == "None" || -z "$IMAGES_BUCKET" || "$IMAGES_BUCKET" == "None" ]]; then
-	die "couldn't read TableName/ImagesBucketName from stack $STACK in $REGION. Has it been deployed?"
-fi
+for value in "$USERS_TABLE_NAME" "$HANDLES_TABLE_NAME" "$MESSAGES_TABLE_NAME" "$IMAGES_BUCKET"; do
+	if [[ -z "$value" || "$value" == "None" ]]; then
+		die "couldn't read the table and bucket names from stack $STACK in $REGION. Has it been deployed?"
+	fi
+done
 
 # 3. Clerk secret key from .env.local. Only that one line is read; the file
 #    isn't executed. Surrounding quotes are removed if present.
@@ -64,8 +68,11 @@ echo "dev: building Go API..."
 
 # 6. Start the API with its settings, prefixing its log lines with [api].
 #    These variables are only given to the API, not to Vite.
-echo "dev: table=$TABLE_NAME  bucket=$IMAGES_BUCKET  region=$REGION"
-TABLE_NAME="$TABLE_NAME" \
+echo "dev: users=$USERS_TABLE_NAME  handles=$HANDLES_TABLE_NAME  messages=$MESSAGES_TABLE_NAME"
+echo "dev: bucket=$IMAGES_BUCKET  region=$REGION"
+USERS_TABLE_NAME="$USERS_TABLE_NAME" \
+	HANDLES_TABLE_NAME="$HANDLES_TABLE_NAME" \
+	MESSAGES_TABLE_NAME="$MESSAGES_TABLE_NAME" \
 	IMAGES_BUCKET="$IMAGES_BUCKET" \
 	CLERK_SECRET_KEY="$CLERK_SECRET_KEY" \
 	AWS_REGION="$REGION" \

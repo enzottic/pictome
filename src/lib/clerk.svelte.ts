@@ -47,7 +47,17 @@ async function load(): Promise<Clerk> {
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped global from the UI bundle
 		ui: { ClerkUI: window.__internal_ClerkUICtor as any },
 		// Applies to the sign-in/sign-up modals and the user button menu (default is 0.8125rem).
-		appearance: { variables: { fontSize: '1.25rem' } }
+		appearance: {
+			variables: { fontSize: '1.25rem' },
+			// Clerk's styles go in a CSS layer, so the unlayered .ds-button rules in app.css win.
+			cssLayerName: 'clerk',
+			elements: {
+				formButtonPrimary: 'ds-button ds-button-blue',
+				socialButtonsBlockButton: 'ds-button',
+				socialButtonsIconButton: 'ds-button',
+				alternativeMethodsBlockButton: 'ds-button'
+			}
+		}
 	});
 
 	instance.addListener(({ user }) => {

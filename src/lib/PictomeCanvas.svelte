@@ -3,7 +3,8 @@
   import PictoKeyboard from './PictoKeyboard.svelte';
 
   // `actions` renders extra buttons (e.g. Send) in the column right of the keyboard, above Clear.
-  let { actions }: { actions?: Snippet } = $props();
+  // `overlay` renders centered on top of the canvas and never blocks drawing.
+  let { actions, overlay }: { actions?: Snippet; overlay?: Snippet } = $props();
 
   const CANVAS_WIDTH = 228;
   const CANVAS_HEIGHT = 128;
@@ -34,6 +35,8 @@
   let canvas: HTMLCanvasElement;
   let currentColor = $state('#111111');
   let isEraser = $state(false);
+  const PEN_SIZES = [1, 2, 3];
+  let penSize = $state(1);
   let keyboardPage = $state<'abc' | 'symbols'>('abc');
 
   // The picture is layers composited on every render:
@@ -296,14 +299,17 @@
 
   // ---- Drawing ----
 
+  // Paints a penSize square around (x, y); a 2x2 extends right and down. The canvas clips
+  // anything past its edges, so a big pen still reaches the border pixels.
   function setPixel(x: number, y: number) {
-    if (x < 0 || x >= CANVAS_WIDTH || y < 0 || y >= CANVAS_HEIGHT) return;
+    const left = x - Math.floor((penSize - 1) / 2);
+    const top = y - Math.floor((penSize - 1) / 2);
     const c = drawLayer.getContext('2d')!;
     if (isEraser) {
-      c.clearRect(x, y, 1, 1);
+      c.clearRect(left, top, penSize, penSize);
     } else {
       c.fillStyle = currentColor;
-      c.fillRect(x, y, 1, 1);
+      c.fillRect(left, top, penSize, penSize);
     }
   }
 
@@ -382,7 +388,7 @@
   }
 
   // Clears the message and drawing; the name stays.
-  function clearCanvas() {
+  export function clearCanvas() {
     text = '';
     typingInto = 'message';
     drawLayer.getContext('2d')!.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -399,8 +405,22 @@
     <input type="color" aria-label="Pen color" bind:value={currentColor} oninput={() => (isEraser = false)} />
     <button type="button" class="ds-button" aria-pressed={!isEraser} onclick={() => (isEraser = false)}>Pen</button>
     <button type="button" class="ds-button" aria-pressed={isEraser} onclick={() => (isEraser = true)}>Eraser</button>
+    <div class="sizes">
+      {#each PEN_SIZES as size (size)}
+        <button
+          type="button"
+          class="ds-button"
+          aria-label="{size}×{size} pen"
+          aria-pressed={penSize === size}
+          onclick={() => (penSize = size)}
+        >
+          <span class="dot" style:width="{size * 3}px" style:height="{size * 3}px"></span>
+        </button>
+      {/each}
+    </div>
   </div>
 
+  <div class="stage">
   <canvas
     class="picto-frame"
     bind:this={canvas}
@@ -414,6 +434,8 @@
     onlostpointercapture={stopDrawing}
     oncontextmenu={(e) => e.preventDefault()}
   ></canvas>
+  <div class="overlay">{@render overlay?.()}</div>
+  </div>
 
   <div class="pages">
     <button type="button" class="ds-button" aria-pressed={keyboardPage === 'abc'} onclick={() => (keyboardPage = 'abc')}>
@@ -505,13 +527,41 @@
     width: 100%;
   }
 
+  /* The three size buttons share the width of the Pen/Eraser column. */
+  .sizes {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .tools .sizes :global(.ds-button) {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .dot {
+    background: #1a1a1a;
+  }
+
   .glyph {
     font-family: 'NDS12', monospace;
     font-size: 20px;
   }
 
-  canvas {
+  .stage {
     grid-area: canvas;
+    position: relative;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  canvas {
     touch-action: none;
     cursor: crosshair;
   }
@@ -541,6 +591,10 @@
 
     .tools input {
       width: auto;
+    }
+
+    .tools .sizes :global(.ds-button) {
+      min-width: 44px;
     }
   }
 </style>

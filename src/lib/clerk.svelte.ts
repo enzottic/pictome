@@ -45,7 +45,9 @@ async function load(): Promise<Clerk> {
 	const instance = new Clerk(publishableKey);
 	await instance.load({
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped global from the UI bundle
-		ui: { ClerkUI: window.__internal_ClerkUICtor as any }
+		ui: { ClerkUI: window.__internal_ClerkUICtor as any },
+		// Applies to the sign-in/sign-up modals and the user button menu (default is 0.8125rem).
+		appearance: { variables: { fontSize: '1.25rem' } }
 	});
 
 	instance.addListener(({ user }) => {

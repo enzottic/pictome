@@ -1,5 +1,7 @@
 <script lang="ts">
 	import PictomeCanvas from '#lib/PictomeCanvas.svelte';
+	import PixelCheck from '#lib/PixelCheck.svelte';
+	import PixelSpinner from '#lib/PixelSpinner.svelte';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
@@ -8,6 +10,8 @@
 	let exists = $state<boolean | null>(null);
 	let status = $state<string | null>(null);
 	let sending = $state(false);
+	let sent = $state(false);
+	let sentTimer: ReturnType<typeof setTimeout>;
 	let pictome = $state<ReturnType<typeof PictomeCanvas>>();
 
 	$effect(() => {
@@ -19,7 +23,9 @@
 	async function send() {
 		if (!pictome || sending) return;
 		sending = true;
-		status = 'Sending…';
+		clearTimeout(sentTimer);
+		sent = false;
+		status = null;
 
 		try {
 			const png = await pictome.toBlob();
@@ -38,7 +44,14 @@
 
 			// 2. Upload the PNG straight to S3. The URL is signed for this exact size and type.
 			const upload = await fetch(body.uploadUrl, { method: 'PUT', headers: body.headers, body: png });
-			status = upload.ok ? 'Sent!' : 'Upload failed.';
+			if (upload.ok) {
+				sent = true;
+				pictome.clearCanvas();
+				clearTimeout(sentTimer);
+				sentTimer = setTimeout(() => (sent = false), 2500);
+			} else {
+				status = 'Upload failed.';
+			}
 		} catch {
 			status = 'Could not send.';
 		} finally {
@@ -58,9 +71,25 @@
 
 		<PictomeCanvas bind:this={pictome}>
 			{#snippet actions()}
-				<button type="button" class="ds-button ds-button-blue" disabled={sending} onclick={send}>
-					{sending ? 'Sending…' : 'Send'}
+				<button
+					type="button"
+					class="ds-button ds-button-blue"
+					class:sending
+					aria-busy={sending}
+					onclick={send}
+				>
+					<span class="stack">
+						<span class="label">Send</span>
+						{#if sending}
+							<span class="spinner-slot"><PixelSpinner label="Sending" /></span>
+						{/if}
+					</span>
 				</button>
+			{/snippet}
+			{#snippet overlay()}
+				{#if sent}
+					<div class="sent" role="status"><PixelCheck label="" /> Sent!</div>
+				{/if}
 			{/snippet}
 		</PictomeCanvas>
 
@@ -73,5 +102,38 @@
 		max-width: 48rem;
 		margin: 0 auto;
 		padding: 1.5rem 1rem;
+	}
+
+	/* Label and spinner share one grid cell, so the button keeps the width of "Send". */
+	.stack {
+		display: grid;
+		place-items: center;
+	}
+
+	.stack > * {
+		grid-area: 1 / 1;
+	}
+
+	.sending .label {
+		visibility: hidden;
+	}
+
+	/* Stays vivid blue (no disabled styling) and ignores clicks while sending. */
+	.sending {
+		pointer-events: none;
+	}
+
+	.sent {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.5rem;
+		color: #1b6b2f;
+		font-size: 2rem;
+	}
+
+	.spinner-slot {
+		display: flex;
+		color: #ffffff;
 	}
 </style>

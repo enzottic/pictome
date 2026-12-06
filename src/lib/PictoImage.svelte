@@ -13,7 +13,6 @@
 
 <div class="slot">
 	<img
-		class="picto-frame"
 		class:hidden={!loaded}
 		{src}
 		{alt}
@@ -32,9 +31,14 @@
 		position: relative;
 	}
 
-	/* Same ratio as the drawing canvas, so the space is reserved before the PNG arrives. */
+	/* Same ratio as the framed canvas, so the space is reserved before the PNG arrives. */
 	img {
-		aspect-ratio: 228 / 128;
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 230 / 130;
+		image-rendering: pixelated;
+		image-rendering: crisp-edges;
 	}
 
 	.hidden {
@@ -46,6 +50,6 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
-		color: #a24bd6;
+		color: #9a9a9a;
 	}
 </style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import PictoKeyboard from './PictoKeyboard.svelte';
+  import { FRAME_COLORS, frameColor } from './frames.ts';
 
   // `actions` renders extra buttons (e.g. Send) in the column right of the keyboard, above Clear.
   // `overlay` renders centered on top of the canvas and never blocks drawing.
@@ -8,6 +9,12 @@
 
   const CANVAS_WIDTH = 228;
   const CANVAS_HEIGHT = 128;
+
+  // The frame is drawn into the picture, around the page, so the saved PNG carries its color.
+  const FRAME = 1;
+  const FRAME_RADIUS = 4;
+  const OUT_WIDTH = CANVAS_WIDTH + 2 * FRAME;
+  const OUT_HEIGHT = CANVAS_HEIGHT + 2 * FRAME;
 
   // 8 ruled lines of 16px. NDS12 is drawn on a 10-units-per-em pixel grid,
   // so at 10px each font pixel is exactly one canvas pixel.
@@ -23,12 +30,11 @@
   const TAG_TEXT_LEFT = 4;
   const TAG_TEXT_RIGHT = TAG_WIDTH - 4;
   const NAME_STORAGE_KEY = 'pictome:name';
+  const FRAME_STORAGE_KEY = 'pictome:frame';
 
   const PAGE_COLOR = '#fcfcfc';
-  const RULE_COLOR = '#e6c3ee';
-  const TAG_FILL = '#e3c2f7';
-  const TAG_BORDER = '#a24bd6';
-  const NAME_COLOR = '#7a1fb0';
+  let frame = $state<string>();
+  const theme = $derived(frameColor(frame));
   const TEXT_COLOR = '#111111';
   const CARET_COLOR = '#3a8ee6';
 
@@ -49,6 +55,8 @@
   let textLayer: HTMLCanvasElement;
   let drawLayer: HTMLCanvasElement;
   let placeholderLayer: HTMLCanvasElement; // faded "Name" hint, on screen only
+  let frameLayer: HTMLCanvasElement | undefined;
+  let frameLayerColor = '';
   let text = '';
   let name = '';
   let typingInto: 'message' | 'name' = 'message';
@@ -58,34 +66,53 @@
   // Drawing state is per-gesture and doesn't need to be reactive.
   let isDrawing = false;
   let lastPoint: { x: number; y: number } | null = null;
-  let frame = 0;
+  let renderFrame = 0;
   let destroyed = false;
 
   // A canvas keeps the options from its first getContext call, so layers we read pixels
   // back from (text) ask for willReadFrequently here, before anything else touches them.
-  function makeLayer(readsPixels = false) {
+  function makeLayer(readsPixels = false, width = CANVAS_WIDTH, height = CANVAS_HEIGHT) {
     const layer = document.createElement('canvas');
-    layer.width = CANVAS_WIDTH;
-    layer.height = CANVAS_HEIGHT;
+    layer.width = width;
+    layer.height = height;
     if (readsPixels) layer.getContext('2d', { willReadFrequently: true });
     return layer;
   }
 
-  // localStorage can throw (storage blocked, private modes, full quota); the name then
-  // just lives for this visit.
-  function loadName() {
+  // localStorage can throw (storage blocked, private modes, full quota); the name and
+  // frame color then just live for this visit.
+  function load(key: string) {
     try {
-      return localStorage.getItem(NAME_STORAGE_KEY) ?? '';
+      return localStorage.getItem(key) ?? '';
     } catch {
       return '';
     }
   }
 
-  function saveName() {
+  function save(key: string, value: string) {
     try {
-      localStorage.setItem(NAME_STORAGE_KEY, name);
+      localStorage.setItem(key, value);
     } catch {
-      // ignore: see loadName
+      // ignore: see load
+    }
+  }
+
+  function saveName() {
+    save(NAME_STORAGE_KEY, name);
+  }
+
+  function drawPlaceholder() {
+    drawGlyphs(placeholderLayer, [{ ch: 'Name', x: TAG_TEXT_LEFT, line: 0, color: theme.name }]);
+  }
+
+  function setFrame(id: string) {
+    frame = id;
+    save(FRAME_STORAGE_KEY, id);
+    if (fontReady) {
+      drawPlaceholder();
+      renderText();
+    } else {
+      scheduleRender();
     }
   }
 
@@ -93,7 +120,8 @@
     textLayer = makeLayer(true);
     drawLayer = makeLayer();
     placeholderLayer = makeLayer(true);
-    name = loadName();
+    name = load(NAME_STORAGE_KEY);
+    frame = frameColor(load(FRAME_STORAGE_KEY)).id;
     render();
     // If the font fails to load, carry on with the monospace fallback rather than
     // leaving typing disabled.
@@ -103,21 +131,21 @@
       .then(() => {
         if (destroyed) return;
         fontReady = true;
-        drawGlyphs(placeholderLayer, [{ ch: 'Name', x: TAG_TEXT_LEFT, line: 0, color: NAME_COLOR }]);
+        drawPlaceholder();
         renderText();
       });
 
     return () => {
       destroyed = true;
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(renderFrame);
     };
   });
 
   function drawTag(target: CanvasRenderingContext2D) {
     const bottom = LINE_HEIGHT - 1; // sits on line 1's rule
-    target.fillStyle = TAG_FILL;
+    target.fillStyle = theme.tag;
     target.fillRect(0, 0, TAG_WIDTH - 1, bottom);
-    target.fillStyle = TAG_BORDER;
+    target.fillStyle = theme.frame;
     target.fillRect(0, bottom, TAG_WIDTH, 1);
     target.fillRect(TAG_WIDTH - 1, 2, 1, bottom - 2);
     // Rounded top-right corner: knock out the corner, then a diagonal border pixel.
@@ -126,10 +154,47 @@
     target.fillRect(TAG_WIDTH - 2, 0, 1, 1);
   }
 
+  // Whether pixel (x, y)'s center lies inside a rectangle with corners rounded to radius r.
+  function insideRounded(x: number, y: number, left: number, top: number, right: number, bottom: number, r: number) {
+    const px = x + 0.5;
+    const py = y + 0.5;
+    if (px < left || py < top || px > right || py > bottom) return false;
+    const cx = Math.min(Math.max(px, left + r), right - r);
+    const cy = Math.min(Math.max(py, top + r), bottom - r);
+    return (px - cx) ** 2 + (py - cy) ** 2 <= r * r;
+  }
+
+  // A FRAME-thick ring with pixel-stepped rounded corners; the page shows through the middle.
+  function buildFrameLayer(color: string) {
+    frameLayer ??= makeLayer(false, OUT_WIDTH, OUT_HEIGHT);
+    const c = frameLayer.getContext('2d')!;
+    c.clearRect(0, 0, OUT_WIDTH, OUT_HEIGHT);
+    c.fillStyle = color;
+    const innerRadius = FRAME_RADIUS - FRAME;
+    for (let y = 0; y < OUT_HEIGHT; y++) {
+      for (let x = 0; x < OUT_WIDTH; x++) {
+        const inOuter = insideRounded(x, y, 0, 0, OUT_WIDTH, OUT_HEIGHT, FRAME_RADIUS);
+        const inInner = insideRounded(x, y, FRAME, FRAME, OUT_WIDTH - FRAME, OUT_HEIGHT - FRAME, innerRadius);
+        if (inOuter && !inInner) c.fillRect(x, y, 1, 1);
+      }
+    }
+    frameLayerColor = color;
+  }
+
   function composite(target: CanvasRenderingContext2D, onScreen: boolean) {
+    target.clearRect(0, 0, OUT_WIDTH, OUT_HEIGHT);
+    target.save();
+    target.translate(FRAME, FRAME);
+    drawPage(target, onScreen);
+    target.restore();
+    if (frameLayerColor !== theme.frame) buildFrameLayer(theme.frame);
+    target.drawImage(frameLayer!, 0, 0);
+  }
+
+  function drawPage(target: CanvasRenderingContext2D, onScreen: boolean) {
     target.fillStyle = PAGE_COLOR;
     target.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    target.fillStyle = RULE_COLOR;
+    target.fillStyle = theme.rule;
     for (let i = 0; i < LINE_COUNT; i++) {
       target.fillRect(0, (i + 1) * LINE_HEIGHT - 1, CANVAS_WIDTH, 1);
     }
@@ -155,8 +220,8 @@
 
   // Coalesce many pointer moves into one repaint per frame.
   function scheduleRender() {
-    frame ||= requestAnimationFrame(() => {
-      frame = 0;
+    renderFrame ||= requestAnimationFrame(() => {
+      renderFrame = 0;
       render();
     });
   }
@@ -164,7 +229,7 @@
   // Public API: parents call this via `bind:this` on <PictomeCanvas />.
   // Exports without the caret or the name placeholder.
   export function toBlob(): Promise<Blob> {
-    const out = makeLayer();
+    const out = makeLayer(false, OUT_WIDTH, OUT_HEIGHT);
     composite(out.getContext('2d')!, false);
     return new Promise((resolve, reject) => {
       out.toBlob((result) => {
@@ -233,7 +298,7 @@
     const glyphs = message.glyphs.map((g) => ({ ...g, color: TEXT_COLOR }));
     let x = TAG_TEXT_LEFT;
     for (const ch of name) {
-      glyphs.push({ ch, x, line: 0, color: NAME_COLOR });
+      glyphs.push({ ch, x, line: 0, color: theme.name });
       x += measure(ch);
     }
     drawGlyphs(textLayer, glyphs);
@@ -347,14 +412,12 @@
   }
 
   function toCanvasCoords(e: PointerEvent) {
-    // Map from the drawable content box (excluding the border) to canvas pixels,
-    // so this stays correct at any on-screen scale.
+    // Map from on-screen size to page pixels (inside the frame), so this stays
+    // correct at any scale.
     const rect = canvas.getBoundingClientRect();
-    const left = rect.left + canvas.clientLeft;
-    const top = rect.top + canvas.clientTop;
     return {
-      x: Math.floor(((e.clientX - left) / canvas.clientWidth) * CANVAS_WIDTH),
-      y: Math.floor(((e.clientY - top) / canvas.clientHeight) * CANVAS_HEIGHT)
+      x: Math.floor(((e.clientX - rect.left) / rect.width) * OUT_WIDTH) - FRAME,
+      y: Math.floor(((e.clientY - rect.top) / rect.height) * OUT_HEIGHT) - FRAME
     };
   }
 
@@ -446,11 +509,10 @@
 
   <div class="stage">
   <canvas
-    class="picto-frame"
     bind:this={canvas}
-    width={CANVAS_WIDTH}
-    height={CANVAS_HEIGHT}
-    style:aspect-ratio="{CANVAS_WIDTH} / {CANVAS_HEIGHT}"
+    width={OUT_WIDTH}
+    height={OUT_HEIGHT}
+    style:aspect-ratio="{OUT_WIDTH} / {OUT_HEIGHT}"
     onpointerdown={handlePointerDown}
     onpointermove={handlePointerMove}
     onpointerup={stopDrawing}
@@ -459,6 +521,19 @@
     oncontextmenu={(e) => e.preventDefault()}
   ></canvas>
   <div class="overlay">{@render overlay?.()}</div>
+  </div>
+
+  <div class="frames" role="group" aria-label="Frame color">
+    {#each FRAME_COLORS as color (color.id)}
+      <button
+        type="button"
+        aria-label="{color.label} frame"
+        aria-pressed={frame === color.id}
+        title={color.label}
+        style:--swatch={color.frame}
+        onclick={() => setFrame(color.id)}
+      ></button>
+    {/each}
   </div>
 
   <div class="pages">
@@ -493,6 +568,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       'tools canvas canvas'
+      '. frames frames'
       'pages keys actions';
     gap: 0.75rem 0.5rem;
     -webkit-user-select: none;
@@ -597,7 +673,53 @@
     pointer-events: none;
   }
 
+  .frames {
+    grid-area: frames;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: -0.25rem;
+  }
+
+  /* A 44px tap target around a small round swatch; the chosen one gets a dark ring. */
+  .frames button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    display: grid;
+    place-items: center;
+  }
+
+  .frames button::before {
+    content: '';
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--swatch);
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px #7b7b7b;
+  }
+
+  .frames button[aria-pressed='true']::before {
+    box-shadow: 0 0 0 3px #1a1a1a;
+  }
+
+  .frames button:focus-visible {
+    outline: 2px solid #3a8ee6;
+    outline-offset: -2px;
+    border-radius: 50%;
+  }
+
   canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
     touch-action: none;
     cursor: crosshair;
   }
@@ -609,6 +731,7 @@
       grid-template-areas:
         'tools tools'
         'canvas canvas'
+        'frames frames'
         'pages actions'
         'keys keys';
     }

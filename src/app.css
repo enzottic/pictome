@@ -151,16 +151,15 @@ textarea {
 }
 
 /*
- * PictoChat-style frame around a drawing: purple rounded border.
- * Used by the editor canvas and the inbox images so they look identical.
- * The frame is CSS only; it is not part of the saved PNG.
+ * Grey rounded border for the loading and empty inbox placeholders.
+ * Pictos themselves have their frame drawn into the PNG.
  */
 .picto-frame {
 	display: block;
 	box-sizing: border-box;
 	width: 100%;
 	height: auto;
-	border: 3px solid #a24bd6;
+	border: 2px solid #b0b0b0;
 	border-radius: 8px;
 	background: #fcfcfc;
 	image-rendering: pixelated;

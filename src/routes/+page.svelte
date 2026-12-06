@@ -327,7 +327,7 @@
 		justify-content: center;
 		max-width: 36rem;
 		margin-top: 1.5rem;
-		aspect-ratio: 228 / 128;
+		aspect-ratio: 230 / 130;
 		color: #555;
 	}
 

@@ -25,6 +25,6 @@
 
 	.error {
 		color: #b00020;
-		font-size: 0.875rem;
+		font-size: 1.1rem;
 	}
 </style>

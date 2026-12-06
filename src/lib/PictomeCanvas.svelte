@@ -33,7 +33,12 @@
   const CARET_COLOR = '#3a8ee6';
 
   let canvas: HTMLCanvasElement;
-  let currentColor = $state('#111111');
+  // Two pen colors, like PictoChat: plain black, or a rainbow whose hue shifts
+  // a little with every pixel drawn, so strokes come out as a gradient.
+  const BLACK = '#111111';
+  const RAINBOW_HUE_STEP = 4; // degrees per pixel: a full rainbow every 90px of stroke
+  let colorMode = $state<'black' | 'rainbow'>('black');
+  let rainbowHue = 0;
   let isEraser = $state(false);
   const PEN_SIZES = [1, 2, 3];
   let penSize = $state(1);
@@ -308,7 +313,12 @@
     if (isEraser) {
       c.clearRect(left, top, penSize, penSize);
     } else {
-      c.fillStyle = currentColor;
+      if (colorMode === 'rainbow') {
+        c.fillStyle = `hsl(${rainbowHue} 100% 50%)`;
+        rainbowHue = (rainbowHue + RAINBOW_HUE_STEP) % 360;
+      } else {
+        c.fillStyle = BLACK;
+      }
       c.fillRect(left, top, penSize, penSize);
     }
   }
@@ -355,8 +365,6 @@
     // Stops the browser from starting a text selection or long-press menu mid-stroke.
     e.preventDefault();
     const p = toCanvasCoords(e);
-    // Tapping the tag switches typing to the name; tapping anywhere else switches back.
-    // A tap that only switches fields doesn't draw, so leaving the tag leaves no stray dot.
     if (inTag(p)) return setTypingInto('name');
     if (typingInto === 'name') return setTypingInto('message');
 
@@ -387,7 +395,6 @@
     lastPoint = null;
   }
 
-  // Clears the message and drawing; the name stays.
   export function clearCanvas() {
     text = '';
     typingInto = 'message';
@@ -398,26 +405,43 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<!-- Not an interaction: the handler only stops child buttons from taking focus on click. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="pictome" onpointerdown={keepFocusOffButtons}>
   <div class="tools">
-    <input type="color" aria-label="Pen color" bind:value={currentColor} oninput={() => (isEraser = false)} />
-    <button type="button" class="ds-button" aria-pressed={!isEraser} onclick={() => (isEraser = false)}>Pen</button>
-    <button type="button" class="ds-button" aria-pressed={isEraser} onclick={() => (isEraser = true)}>Eraser</button>
+    <div class="colors">
+      {#each ['black', 'rainbow'] as const as mode (mode)}
+        <button
+          type="button"
+          class="ds-button"
+          aria-label="{mode === 'black' ? 'Black' : 'Rainbow'} pen"
+          aria-pressed={!isEraser && colorMode === mode}
+          onclick={() => {
+            colorMode = mode;
+            isEraser = false;
+          }}
+        >
+          <span class="swatch {mode}"></span>
+        </button>
+      {/each}
+    </div>
+    <!-- The size buttons are the pen: picking one switches off the eraser. -->
     <div class="sizes">
       {#each PEN_SIZES as size (size)}
         <button
           type="button"
           class="ds-button"
           aria-label="{size}×{size} pen"
-          aria-pressed={penSize === size}
-          onclick={() => (penSize = size)}
+          aria-pressed={!isEraser && penSize === size}
+          onclick={() => {
+            penSize = size;
+            isEraser = false;
+          }}
         >
           <span class="dot" style:width="{size * 3}px" style:height="{size * 3}px"></span>
         </button>
       {/each}
     </div>
+    <button type="button" class="ds-button" aria-pressed={isEraser} onclick={() => (isEraser = true)}>Eraser</button>
   </div>
 
   <div class="stage">
@@ -516,27 +540,39 @@
   /* Bigger tap targets while drawing on a phone. */
   .tools :global(.ds-button),
   .pages :global(.ds-button),
-  .actions :global(.ds-button),
-  .tools input {
+  .actions :global(.ds-button) {
     min-height: 44px;
     min-width: 44px;
     touch-action: manipulation;
   }
 
-  .tools input {
-    width: 100%;
-  }
-
-  /* The three size buttons share the width of the Pen/Eraser column. */
+  /* The color and pen-size buttons each share the width of the tools column. */
+  .colors,
   .sizes {
     display: flex;
     gap: 0.25rem;
   }
 
+  .tools .colors :global(.ds-button),
   .tools .sizes :global(.ds-button) {
     flex: 1;
     min-width: 0;
     padding: 0;
+  }
+
+  .swatch {
+    width: 16px;
+    height: 16px;
+    border: 1px solid #555;
+    border-radius: 2px;
+  }
+
+  .swatch.black {
+    background: #111111;
+  }
+
+  .swatch.rainbow {
+    background: linear-gradient(135deg, #ff0000, #ff9900, #ffee00, #33cc33, #3399ff, #9933ff);
   }
 
   .dot {
@@ -589,10 +625,7 @@
       flex: 0 1 auto;
     }
 
-    .tools input {
-      width: auto;
-    }
-
+    .tools .colors :global(.ds-button),
     .tools .sizes :global(.ds-button) {
       min-width: 44px;
     }

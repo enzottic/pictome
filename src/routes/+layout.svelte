@@ -25,6 +25,7 @@
 {@render children()}
 
 <footer>
+	<p class="credit">created by <a href="https://enzottic.me">enzo</a></p>
 	<a href="https://fontstruct.com/fontstructors/caveras">NDS12</a> font by Caveras,
 	<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>
 </footer>
@@ -41,7 +42,7 @@
 	footer {
 		padding: 2rem 1rem 1rem;
 		text-align: center;
-		font-size: 0.75rem;
+		font-size: 0.95rem;
 		color: #888;
 	}
 
@@ -49,9 +50,15 @@
 		color: inherit;
 	}
 
+	.credit {
+		margin: 0 0 0.5rem;
+		font-size: 1.25rem;
+		color: #555;
+	}
+
 	/* Big like a heading, without being one (each page has its own h1). */
 	.brand {
-		font-size: 1.5rem;
+		font-size: 1.875rem;
 		font-weight: 600;
 		text-decoration: none;
 		color: inherit;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageLoading from '#lib/PageLoading.svelte';
 	import PictomeCanvas from '#lib/PictomeCanvas.svelte';
 	import PixelCheck from '#lib/PixelCheck.svelte';
 	import PixelSpinner from '#lib/PixelSpinner.svelte';
@@ -62,7 +63,7 @@
 
 <main>
 	{#if exists === null}
-		<p>Loading…</p>
+		<PageLoading />
 	{:else if !exists}
 		<h1>No inbox here</h1>
 		<p>Nobody has the handle <strong>{params.handle}</strong>.</p>
@@ -102,6 +103,11 @@
 		max-width: 48rem;
 		margin: 0 auto;
 		padding: 1.5rem 1rem;
+	}
+
+	main > h1,
+	main > p {
+		text-align: center;
 	}
 
 	/* Label and spinner share one grid cell, so the button keeps the width of "Send". */

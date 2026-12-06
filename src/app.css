@@ -18,6 +18,7 @@
 
 body {
 	font-family: 'Nintendo DS BIOS', system-ui, sans-serif;
+	font-size: 1.25rem;
 }
 
 button,
@@ -112,6 +113,26 @@ textarea {
 	border-color: #8fb3d6;
 	background: #a9c9e8;
 	text-shadow: none;
+}
+
+/* Red variant for destructive actions: class="ds-button ds-button-red" */
+.ds-button-red {
+	border-color: #9e1f1f;
+	background: linear-gradient(to bottom, #ff9c9c 0%, #ea4a4a 45%, #c92a2a 100%);
+	box-shadow:
+		inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+		0 1px 0 rgba(0, 0, 0, 0.2);
+	color: #ffffff;
+	text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.ds-button-red:hover {
+	border-color: #7c1616;
+}
+
+.ds-button-red:active {
+	background: linear-gradient(to bottom, #b32323 0%, #e03a3a 55%, #f26363 100%);
+	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* Optional DS face-button badge: <span class="ds-badge">A</span>Join */

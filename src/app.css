@@ -135,21 +135,6 @@ textarea {
 	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-/* Optional DS face-button badge: <span class="ds-badge">A</span>Join */
-.ds-badge {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 1.1em;
-	height: 1.1em;
-	border-radius: 50%;
-	background: #1a1a1a;
-	color: #ffffff;
-	font-size: 0.75em;
-	font-weight: bold;
-	line-height: 1;
-}
-
 /*
  * Grey rounded border for the loading and empty inbox placeholders.
  * Pictos themselves have their frame drawn into the PNG.

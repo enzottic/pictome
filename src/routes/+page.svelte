@@ -169,18 +169,19 @@
 		<PageLoading />
 	{:else if !profile.handle}
 		<h1>Pick your handle</h1>
-		<p>Your inbox link will be <code>{location.origin}/u/<strong>{handleInput || 'yourname'}</strong></code></p>
+		<p>Your inbox link will be</p>
+		<p class="link-preview">{location.host}/u/<span class="handle-preview">{handleInput || 'yourname'}</span></p>
 		<form onsubmit={claimHandle}>
 			<input
 				bind:value={handleInput}
-				placeholder="yourname"
+				placeholder="handle"
 				pattern="[a-z0-9_]{'{3,20}'}"
 				title="3-20 characters: a-z, 0-9 and _"
 				autocapitalize="none"
 				autocomplete="off"
 				required
 			/>
-			<button type="submit" class="ds-button" disabled={saving}><span class="ds-badge">A</span>{saving ? 'Saving…' : 'Claim'}</button>
+			<button type="submit" class="ds-button" disabled={saving}>{saving ? 'Saving…' : 'Claim'}</button>
 		</form>
 	{:else}
 		<h1>
@@ -261,8 +262,31 @@
 	}
 
 	input {
-		font: inherit;
-		padding: 0.35rem 0.6rem;
+		box-sizing: border-box;
+		min-height: 2.25rem;
+		padding: 0.25rem 0.6rem;
+		border: 2px solid #7b7b7b;
+		border-radius: 4px;
+		background: #ffffff;
+		color: #1a1a1a;
+	}
+
+	input:focus-visible {
+		outline: 2px solid #3a8ee6;
+		outline-offset: 2px;
+	}
+
+	.link-preview {
+		margin-top: 0;
+		padding: 0.35rem 0.75rem;
+		border: 2px solid #7b7b7b;
+		border-radius: 6px;
+		background: #f6f6f6;
+		overflow-wrap: anywhere;
+	}
+
+	.handle-preview {
+		color: #a24bd6;
 	}
 
 	/* One message per row. */

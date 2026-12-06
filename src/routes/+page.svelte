@@ -163,7 +163,7 @@
 		<!-- waiting for Clerk -->
 	{:else if !auth.user}
 		<h1>pictome</h1>
-		<p>Get an inbox your friends can leave Pictos in.</p>
+		<p>Send handcrafted messages to your friends</p>
 		<button type="button" class="ds-button" onclick={openSignIn}>Sign in to get yours</button>
 	{:else if !profile}
 		<PageLoading />
@@ -200,7 +200,6 @@
 		{#if messages.length === 0}
 			<div class="picto-frame empty">
 				<p class="empty-title">No Pictos yet</p>
-				<p>Send your link to a friend!</p>
 			</div>
 		{:else}
 			<ul class="messages">

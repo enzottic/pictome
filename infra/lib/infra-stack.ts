@@ -9,6 +9,7 @@ import { AllowedMethods, CachePolicy, Distribution, Function as CfFunction, Func
 import { HttpOrigin, S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { BucketDeployment, Source } from 'aws-cdk-lib/aws-s3-deployment';
 import { AttributeType, TableV2 } from 'aws-cdk-lib/aws-dynamodb';
+import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 
 export class PictomeInfraStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -87,7 +88,11 @@ export class PictomeInfraStack extends cdk.Stack {
       `),
     });
 
+    const cert = Certificate.fromCertificateArn(this, "Cert", "arn:aws:acm:us-east-1:204801412833:certificate/4ad69bd3-5585-4c30-8257-8c522e711af0")
+
     const dist = new Distribution(this, "Dist", {
+      domainNames: ["pictome.fun"],
+      certificate: cert,
       defaultRootObject: "index.html",
       defaultBehavior: {
         origin: S3BucketOrigin.withOriginAccessControl(site),

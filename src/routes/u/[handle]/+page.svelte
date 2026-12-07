@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Modal from '#lib/components/Modal.svelte';
 	import PageLoading from '#lib/components/PageLoading.svelte';
 	import PictomeCanvas from '#lib/components/PictomeCanvas.svelte';
 	import PixelCheck from '#lib/components/PixelCheck.svelte';
@@ -7,11 +8,18 @@
 
 	let { params }: PageProps = $props();
 
+	const SENT_DISMISS_MS = 2000;
+	const TITLES = {
+		confirm: 'Send this Picto?',
+		sending: 'Sending…',
+		sent: 'Sent!',
+		error: "Couldn't send"
+	};
+
 	// null = still checking, then true/false.
 	let exists = $state<boolean | null>(null);
-	let status = $state<string | null>(null);
-	let sending = $state(false);
-	let sent = $state(false);
+	let error = $state<string | null>(null);
+	let phase = $state<'closed' | keyof typeof TITLES>('closed');
 	let sentTimer: ReturnType<typeof setTimeout>;
 	let pictome = $state<ReturnType<typeof PictomeCanvas>>();
 
@@ -19,44 +27,55 @@
 		const handle = params.handle;
 		exists = null;
 		fetch(`/api/inbox/${encodeURIComponent(handle)}`).then((res) => (exists = res.ok));
+		return () => {
+			clearTimeout(sentTimer);
+			phase = 'closed';
+		};
 	});
 
-	async function send() {
-		if (!pictome || sending) return;
-		sending = true;
+	// Can't be dismissed mid-send; once sent, closing early is fine.
+	function closeModal() {
+		if (phase === 'sending') return;
 		clearTimeout(sentTimer);
-		sent = false;
-		status = null;
+		phase = 'closed';
+	}
+
+	function fail(message: string) {
+		error = message;
+		phase = 'error';
+	}
+
+	async function send() {
+		if (!pictome || phase !== 'confirm') return;
+		const canvas = pictome;
+		const handle = params.handle;
+		// The page moved on to another inbox mid-send; leave the new page alone.
+		const stale = () => params.handle !== handle;
+		phase = 'sending';
 
 		try {
-			const png = await pictome.toBlob();
+			const png = await canvas.toBlob();
 
 			// 1. Ask the API for an upload URL. No sign-in needed to send.
-			const res = await fetch(`/api/inbox/${encodeURIComponent(params.handle)}/messages`, {
+			const res = await fetch(`/api/inbox/${encodeURIComponent(handle)}/messages`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ size: png.size })
 			});
 			const body = await res.json();
-			if (!res.ok) {
-				status = body.error ?? 'Could not send.';
-				return;
-			}
+			if (stale()) return;
+			if (!res.ok) return fail(body.error ?? 'Could not send.');
 
 			// 2. Upload the PNG straight to S3. The URL is signed for this exact size and type.
 			const upload = await fetch(body.uploadUrl, { method: 'PUT', headers: body.headers, body: png });
-			if (upload.ok) {
-				sent = true;
-				pictome.clearCanvas();
-				clearTimeout(sentTimer);
-				sentTimer = setTimeout(() => (sent = false), 2500);
-			} else {
-				status = 'Upload failed.';
-			}
+			if (stale()) return;
+			if (!upload.ok) return fail('Upload failed.');
+
+			phase = 'sent';
+			canvas.clearCanvas();
+			sentTimer = setTimeout(closeModal, SENT_DISMISS_MS);
 		} catch {
-			status = 'Could not send.';
-		} finally {
-			sending = false;
+			if (!stale()) fail('Could not send.');
 		}
 	}
 </script>
@@ -72,31 +91,42 @@
 
 		<PictomeCanvas bind:this={pictome}>
 			{#snippet actions()}
-				<button
-					type="button"
-					class="ds-button ds-button-blue"
-					class:sending
-					aria-busy={sending}
-					onclick={send}
-				>
-					<span class="stack">
-						<span class="label">Send</span>
-						{#if sending}
-							<span class="spinner-slot"><PixelSpinner label="Sending" /></span>
-						{/if}
-					</span>
+				<button type="button" class="ds-button ds-button-blue" onclick={() => (phase = 'confirm')}>
+					Send
 				</button>
 			{/snippet}
-			{#snippet overlay()}
-				{#if sent}
-					<div class="sent" role="status"><PixelCheck label="" /> Sent!</div>
-				{/if}
-			{/snippet}
 		</PictomeCanvas>
-
-		{#if status}<p>{status}</p>{/if}
 	{/if}
+
+	<Modal
+		open={phase !== 'closed'}
+		title={phase === 'closed' ? '' : TITLES[phase]}
+		onclose={closeModal}
+		actions={phase === 'confirm' ? confirmActions : phase === 'error' ? errorActions : undefined}
+	>
+		{#if phase === 'error'}
+			<p role="alert">{error}</p>
+		{:else if phase === 'sending' || phase === 'sent'}
+			<!-- One live region across both steps, so the switch to "Sent" gets announced. -->
+			<div class="progress" role="status">
+				{#if phase === 'sending'}
+					<PixelSpinner size={44} label="Sending" />
+				{:else}
+					<PixelCheck label="Sent" />
+				{/if}
+			</div>
+		{/if}
+	</Modal>
 </main>
+
+{#snippet confirmActions()}
+	<button type="button" class="ds-button" onclick={closeModal}>Cancel</button>
+	<button type="button" class="ds-button ds-button-blue" onclick={send}>Send</button>
+{/snippet}
+
+{#snippet errorActions()}
+	<button type="button" class="ds-button" onclick={closeModal}>OK</button>
+{/snippet}
 
 <style>
 	main {
@@ -110,36 +140,10 @@
 		text-align: center;
 	}
 
-	/* Label and spinner share one grid cell, so the button keeps the width of "Send". */
-	.stack {
+	/* Same height in both phases so the modal doesn't jump between spinner and check. */
+	.progress {
 		display: grid;
 		place-items: center;
-	}
-
-	.stack > * {
-		grid-area: 1 / 1;
-	}
-
-	.sending .label {
-		visibility: hidden;
-	}
-
-	/* Stays vivid blue (no disabled styling) and ignores clicks while sending. */
-	.sending {
-		pointer-events: none;
-	}
-
-	.sent {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.5rem;
-		color: #1b6b2f;
-		font-size: 2rem;
-	}
-
-	.spinner-slot {
-		display: flex;
-		color: #ffffff;
+		min-height: 3.5rem;
 	}
 </style>

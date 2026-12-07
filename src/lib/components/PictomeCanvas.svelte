@@ -5,8 +5,8 @@
 	import { FRAME_COLORS } from '#lib/pictome/frames.ts';
 	import { OUT_HEIGHT, OUT_WIDTH } from '#lib/pictome/page.ts';
 
-	// `actions` renders above Clear, right of the keyboard. `overlay` sits on the canvas without blocking it.
-	let { actions, overlay }: { actions?: Snippet; overlay?: Snippet } = $props();
+	// `actions` renders above Clear, right of the keyboard.
+	let { actions }: { actions?: Snippet } = $props();
 
 	const editor = new PictomeEditor();
 	let canvas: HTMLCanvasElement;
@@ -97,7 +97,6 @@
 			onlostpointercapture={() => editor.pointerUp()}
 			oncontextmenu={(e) => e.preventDefault()}
 		></canvas>
-		<div class="overlay">{@render overlay?.()}</div>
 	</div>
 
 	<div class="frames" role="group" aria-label="Frame color">
@@ -241,14 +240,6 @@
 	.stage {
 		grid-area: canvas;
 		position: relative;
-	}
-
-	.overlay {
-		position: absolute;
-		inset: 0;
-		display: grid;
-		place-items: center;
-		pointer-events: none;
 	}
 
 	.frames {

@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.svg';
 	import AuthControls from '#lib/AuthControls.svelte';
+	import Coffee from '#lib/icons/Coffee.svelte';
 	import { initClerk } from '#lib/clerk.svelte.ts';
 	import type { LayoutProps } from './$types';
 
@@ -27,8 +28,14 @@
 
 <footer>
 	<p class="credit">created by <a href="https://enzottic.me">enzo</a></p>
-	<a href="https://fontstruct.com/fontstructors/caveras">NDS12</a> font by Caveras,
-	<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>
+	<a class="ds-button" href="https://ko-fi.com/enzottic">
+		<Coffee />
+		buy me a coffee
+	</a>
+	<p>
+		<a href="https://fontstruct.com/fontstructors/caveras">NDS12</a> font by Caveras,
+		<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>
+	</p>
 </footer>
 
 <style>
@@ -47,7 +54,7 @@
 		color: #888;
 	}
 
-	footer a {
+	footer p a {
 		color: inherit;
 	}
 

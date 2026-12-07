@@ -1,12 +1,5 @@
-@font-face {
-	font-family: 'Nintendo DS BIOS';
-	src: url('./lib/assets/fonts/Nintendo-DS-BIOS.ttf') format('truetype');
-	font-weight: normal;
-	font-style: normal;
-	font-display: swap;
-}
-
-/* PictoChat-style pixel font for the canvas and symbol keyboard.
+/* PictoChat-style pixel font for the canvas and symbol keyboard. It only stays
+   on its pixel grid at multiples of 10px.
    NDS12 by Caveras, CC BY-NC-SA 3.0 (license in static/fonts/nds12/). */
 @font-face {
 	font-family: 'NDS12';
@@ -16,8 +9,20 @@
 	font-display: block;
 }
 
+/* The same font scaled down for page text. NDS12 fits 10 pixels to the em, so
+   at full size it draws letters 1.6x bigger than most fonts at the same
+   font-size. 62.5% brings it to 16 pixels to the em. */
+@font-face {
+	font-family: 'NDS12 Text';
+	src: url('/fonts/nds12/NDS12.woff') format('woff');
+	font-weight: normal;
+	font-style: normal;
+	font-display: block;
+	size-adjust: 62.5%;
+}
+
 body {
-	font-family: 'Nintendo DS BIOS', system-ui, sans-serif;
+	font-family: 'NDS12 Text', system-ui, sans-serif;
 	font-size: 1.25rem;
 }
 

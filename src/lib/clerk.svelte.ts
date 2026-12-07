@@ -55,8 +55,13 @@ async function load(): Promise<Clerk> {
 				formButtonPrimary: 'ds-button ds-button-blue',
 				socialButtonsBlockButton: 'ds-button',
 				socialButtonsIconButton: 'ds-button',
-				alternativeMethodsBlockButton: 'ds-button'
+				alternativeMethodsBlockButton: 'ds-button',
+				formFieldLabelRow__identifier: { display: 'none' }
 			}
+		},
+		localization: {
+			signIn: { start: { subtitle: '' } },
+			signUp: { start: { subtitle: '' } }
 		}
 	});
 

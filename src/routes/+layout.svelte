@@ -61,6 +61,10 @@
 	.brand {
 		font-size: 1.875rem;
 		font-weight: 600;
+		line-height: 1;
+		/* The font's ascent leaves empty room above the letters, so trim the
+		   line box to the lowercase glyphs and let flex center those. */
+		text-box: trim-both ex alphabetic;
 		text-decoration: none;
 		color: inherit;
 	}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Modal from '#lib/components/Modal.svelte';
-	import PixelSpinner from '#lib/components/PixelSpinner.svelte';
+	import Spinner from '#lib/icons/Spinner.svelte';
 	import { renderShareImage } from '#lib/pictome/export.ts';
 
 	// `name` becomes the file name; `load` gives the picto's PNG.
@@ -78,7 +78,7 @@
 		{#if previewUrl}
 			<img src={previewUrl} alt="The Picto as it will be shared" />
 		{:else if !error}
-			<PixelSpinner size={44} label="Preparing picto" />
+			<Spinner size={44} label="Preparing picto" />
 		{/if}
 	</div>
 

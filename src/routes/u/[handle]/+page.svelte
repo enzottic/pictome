@@ -2,8 +2,8 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import PageLoading from '#lib/components/PageLoading.svelte';
 	import PictomeCanvas from '#lib/components/PictomeCanvas.svelte';
-	import PixelCheck from '#lib/components/PixelCheck.svelte';
-	import PixelSpinner from '#lib/components/PixelSpinner.svelte';
+	import Check from '#lib/icons/Check.svelte';
+	import Spinner from '#lib/icons/Spinner.svelte';
 	import SharePicto from '#lib/components/SharePicto.svelte';
 	import type { PageProps } from './$types';
 
@@ -115,9 +115,9 @@
 			<!-- One live region across both steps, so the switch to "Sent" gets announced. -->
 			<div class="progress" role="status">
 				{#if phase === 'sending'}
-					<PixelSpinner size={44} label="Sending" />
+					<Spinner size={44} label="Sending" />
 				{:else}
-					<PixelCheck label="Sent" />
+					<Check label="Sent" />
 				{/if}
 			</div>
 		{/if}

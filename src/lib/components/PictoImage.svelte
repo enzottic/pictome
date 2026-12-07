@@ -1,5 +1,5 @@
 <script lang="ts">
-	import PixelSpinner from '#lib/components/PixelSpinner.svelte';
+	import PixelSpinner from '#lib/icons/Spinner.svelte';
 
 	let { src, alt }: { src: string; alt: string } = $props();
 

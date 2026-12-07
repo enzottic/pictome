@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
 	import PictoKeyboard from './PictoKeyboard.svelte';
-	import PixelEraser from './PixelEraser.svelte';
-	import PixelShare from './PixelShare.svelte';
-	import PixelUndo from './PixelUndo.svelte';
+	import Eraser from '../icons/Eraser.svelte';
+	import Share from '../icons/Share.svelte';
+	import Undo from '../icons/Undo.svelte';
 	import { PEN_SIZES, PictomeEditor } from '#lib/pictome/editor.svelte.ts';
 	import { FRAME_COLORS } from '#lib/pictome/frames.ts';
 	import { OUT_HEIGHT, OUT_WIDTH } from '#lib/pictome/page.ts';
@@ -89,7 +89,7 @@
 			aria-pressed={editor.isEraser}
 			onclick={() => editor.selectEraser()}
 		>
-			<PixelEraser size={3} />
+			<Eraser size={3} />
 		</button>
 		<div class="history">
 			<button
@@ -100,11 +100,11 @@
 				disabled={!editor.canUndo}
 				onclick={() => editor.undo()}
 			>
-				<PixelUndo size={3} />
+				<Undo size={3} />
 			</button>
 			{#if onshare}
 				<button type="button" class="ds-button" aria-label="Share" title="Share" onclick={onshare}>
-					<PixelShare size={3} />
+					<Share size={3} />
 				</button>
 			{/if}
 		</div>

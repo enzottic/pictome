@@ -3,9 +3,9 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import PageLoading from '#lib/components/PageLoading.svelte';
 	import PictoImage from '#lib/components/PictoImage.svelte';
-	import PixelCheck from '#lib/components/PixelCheck.svelte';
-	import PixelShare from '#lib/components/PixelShare.svelte';
-	import PixelTrash from '#lib/components/PixelTrash.svelte';
+	import Check from '#lib/icons/Check.svelte';
+	import Share from '#lib/icons/Share.svelte';
+	import Trash from '#lib/icons/Trash.svelte';
 	import SharePicto from '#lib/components/SharePicto.svelte';
 
 	type Profile = { userId: string; handle: string | null };
@@ -215,7 +215,7 @@
 		<section class="share" aria-label="Your inbox link">
 			<a class="share-link" href={inboxLink}>{displayLink}</a>
 			<button type="button" class="ds-button copy" onclick={copyLink}>
-				{#if copied}<PixelCheck size={2} label="" />Copied!{:else}Copy{/if}
+				{#if copied}<Check size={2} label="" />Copied!{:else}Copy{/if}
 			</button>
 			{#if canShare}
 				<button type="button" class="ds-button ds-button-blue" onclick={shareLink}>Share</button>
@@ -245,7 +245,7 @@
 									title="Share"
 									onclick={() => share(message)}
 								>
-									<PixelShare />
+									<Share />
 								</button>
 								<button
 									type="button"
@@ -254,7 +254,7 @@
 									title="Delete"
 									onclick={() => (pendingDelete = message)}
 								>
-									<PixelTrash />
+									<Trash />
 								</button>
 							</span>
 						</div>

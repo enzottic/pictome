@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { apiFetch, auth, openSignIn } from '#lib/clerk.svelte.ts';
+	import { apiFetch, auth, openSignIn, reloadUser } from '#lib/clerk.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import PageLoading from '#lib/components/PageLoading.svelte';
 	import PictoImage from '#lib/components/PictoImage.svelte';
@@ -133,13 +133,17 @@
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ handle: handleInput })
 		});
+
 		saving = false;
 		const body = await res.json();
 		if (!res.ok) {
 			error = body.error ?? 'Could not save your handle.';
 			return;
 		}
+
 		profile = { userId: body.userId, handle: body.handle };
+		reloadUser();
+
 		await loadMessages();
 	}
 

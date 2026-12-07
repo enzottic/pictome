@@ -89,6 +89,11 @@ export function openSignUp() {
 	clerk?.openSignUp();
 }
 
+/** Refetch the user from Clerk, e.g. after the API changed their username. */
+export async function reloadUser() {
+	await clerk?.user?.reload();
+}
+
 /** Svelte attachment: renders Clerk's user button (avatar + account menu) in the element. */
 export function userButton(node: HTMLDivElement) {
 	clerk?.mountUserButton(node);

@@ -32,6 +32,16 @@ body {
 	color: #1a1a1a;
 	font-family: 'NDS12 Text', system-ui, sans-serif;
 	font-size: 1.25rem;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+input,
+textarea,
+[contenteditable] {
+	-webkit-user-select: text;
+	user-select: text;
 }
 
 button,

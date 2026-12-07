@@ -187,8 +187,8 @@
 		<!-- waiting for Clerk -->
 	{:else if !auth.user}
 		<h1>pictome</h1>
-		<p>Send handcrafted messages to your friends</p>
-		<button type="button" class="ds-button" onclick={openSignIn}>Sign in to get yours</button>
+		<p>Send messages to your friends</p>
+		<button type="button" class="ds-button" onclick={openSignIn}>Sign in to get your inbox</button>
 	{:else if !profile}
 		<PageLoading />
 	{:else if !profile.handle}

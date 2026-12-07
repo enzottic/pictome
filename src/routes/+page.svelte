@@ -209,7 +209,7 @@
 		</form>
 	{:else}
 		<h1>
-			Your inbox{#if newCount > 0}<span class="new-count"> · {newCount} new</span>{/if}
+			Your inbox
 		</h1>
 
 		<section class="share" aria-label="Your inbox link">

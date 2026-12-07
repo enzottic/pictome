@@ -1,24 +1,29 @@
+<script module lang="ts">
+	export type KeyboardPage = 'abc' | 'accents' | 'kana' | 'symbols' | 'emoticons';
+</script>
+
 <script lang="ts">
-	// On-screen keyboard for typing onto the canvas, laid out like PictoChat's.
-	// Phones need it for any text; on desktop it's mainly for the symbols.
 	let {
 		page = $bindable('abc'),
 		ontype,
 		onbackspace
 	}: {
-		page?: 'abc' | 'symbols';
+		page?: KeyboardPage;
 		ontype: (text: string) => void;
 		onbackspace: () => void;
 	} = $props();
 
 	let caps = $state(false); // stays on, letters only
 	let shift = $state(false); // one key, then turns itself off
+	let katakana = $state(false); // stays on, like caps
+	let mark = $state<'dakuten' | 'handakuten' | 'small' | null>(null); // one key, like shift
 
 	// The keyboard is a 24-column grid; each key spans `span` half-key columns.
 	type Key =
 		| { kind: 'char'; lower: string; upper?: string; span?: number }
 		| { kind: 'gap'; span: number }
-		| { kind: 'back' | 'caps' | 'shift' | 'enter' | 'space'; span: number };
+		| { kind: 'back' | 'caps' | 'shift' | 'enter' | 'space'; span: number }
+		| { kind: 'katakana' | 'dakuten' | 'handakuten' | 'small'; span: number };
 
 	const char = (lower: string, upper?: string): Key => ({ kind: 'char', lower, upper });
 	const chars = (lower: string, upper: string) => Array.from(lower).map((c, i) => char(c, Array.from(upper)[i]));
@@ -39,10 +44,18 @@
 		]
 	];
 
-	// All of these exist in the NDS12 font. U+2629–263B include DS-specific glyphs the
-	// font author placed there (A/B/X/Y/L/R buttons, D-pad, !/? boxes, faces).
 	const symbolRow = (s: string) => Array.from(s).map((c) => char(c));
 	const SYMBOLS: Key[][] = [
+		symbolRow('!?&#%@*+-=/\\'),
+		symbolRow('()[]{}<>~^_|'),
+		symbolRow('"\'`“”‘’,.:;…'),
+		symbolRow('$€£¥¢°±×÷∞∴¶'),
+		[...symbolRow('—•‰‽⇒⇔'), { kind: 'space', span: 6 }, { kind: 'back', span: 3 }, { kind: 'enter', span: 3 }]
+	];
+
+	// All of these exist in the NDS12 font. U+2629–263B include DS-specific glyphs the
+	// font author placed there (A/B/X/Y/L/R buttons, D-pad, !/? boxes, faces).
+	const EMOTICONS: Key[][] = [
 		symbolRow('☰☱☲☳☴☵☩☶☷☸☹☺'),
 		symbolRow('☻☀☁☂☃☄★☆☎✉☉♪'),
 		symbolRow('♠♣♥♦♤♧♡♢♩♭♯∞'),
@@ -50,11 +63,80 @@
 		[...symbolRow('■□▲△●○'), { kind: 'space', span: 6 }, { kind: 'back', span: 3 }, { kind: 'enter', span: 3 }]
 	];
 
-	const LABELS = { back: '←', caps: 'CAPS', shift: 'SHIFT', enter: 'ENTER', space: 'SPACE' };
+	const ACCENTS: Key[][] = [
+		chars('àáâäèéêëìíîï', 'ÀÁÂÄÈÉÊËÌÍÎÏ'),
+		[{ kind: 'gap', span: 1 }, ...chars('òóôöœùúûüç', 'ÒÓÔÖŒÙÚÛÜÇ'), { kind: 'back', span: 3 }],
+		[{ kind: 'caps', span: 2 }, ...chars('ñ', 'Ñ'), char('ß'), ...chars('ãõåæøýÿ', 'ÃÕÅÆØÝŸ'), { kind: 'enter', span: 4 }],
+		[{ kind: 'shift', span: 3 }, ...chars('ðþ¡¿«»°£¥¢', 'ÐÞ¡¿«»°£¥¢'), { kind: 'gap', span: 1 }],
+		[
+			{ kind: 'gap', span: 4 },
+			char('§'),
+			char('©'),
+			{ kind: 'space', span: 10 },
+			char('®'),
+			char('±'),
+			{ kind: 'gap', span: 2 }
+		]
+	];
+
+	// Gojūon order, one vowel per row. Voiced, semi-voiced and small kana come from the
+	// ゛ ゜ SMALL keys, and katakana from the カナ toggle.
+	const kanaRow = (s: string) => Array.from(s).map((c): Key => (c === '_' ? { kind: 'gap', span: 2 } : char(c)));
+	const KANA: Key[][] = [
+		kanaRow('あかさたなはまやらわー・'),
+		kanaRow('いきしちにひみ_りを、。'),
+		kanaRow('うくすつぬふむゆるん！？'),
+		kanaRow('えけせてねへめ_れ_「」'),
+		kanaRow('おこそとのほもよろ_〜_'),
+		[
+			{ kind: 'katakana', span: 3 },
+			{ kind: 'dakuten', span: 2 },
+			{ kind: 'handakuten', span: 2 },
+			{ kind: 'small', span: 3 },
+			{ kind: 'space', span: 6 },
+			{ kind: 'back', span: 3 },
+			{ kind: 'enter', span: 5 }
+		]
+	];
+
+	const PAGES = { abc: ABC, accents: ACCENTS, kana: KANA, symbols: SYMBOLS, emoticons: EMOTICONS };
+
+	const LABELS = {
+		back: '←',
+		caps: 'CAPS',
+		shift: 'SHIFT',
+		enter: 'ENTER',
+		space: 'SPACE',
+		katakana: 'カナ',
+		dakuten: '゛',
+		handakuten: '゜',
+		small: 'SMALL'
+	};
+
+	const ARIA_LABELS: Partial<Record<string, string>> = {
+		back: 'Backspace',
+		katakana: 'Katakana',
+		dakuten: 'Dakuten',
+		handakuten: 'Handakuten',
+		small: 'Small kana'
+	};
+
+	const SMALL_KANA = new Map(Array.from('あいうえおつやゆよわ').map((c, i) => [c, Array.from('ぁぃぅぇぉっゃゅょゎ')[i]]));
+
+	function kanaFor(base: string) {
+		let c = mark === 'small' ? (SMALL_KANA.get(base) ?? base) : base;
+		if (katakana && c >= 'ぁ' && c <= 'ゖ') c = String.fromCharCode(c.charCodeAt(0) + 0x60);
+		if (mark === 'dakuten' || mark === 'handakuten') {
+			const voiced = (c + (mark === 'dakuten' ? '\u3099' : '\u309a')).normalize('NFC');
+			if (voiced.length === 1) c = voiced;
+		}
+		return c;
+	}
 
 	function charFor(key: { lower: string; upper?: string }) {
+		if (page === 'kana') return kanaFor(key.lower);
 		if (shift && key.upper) return key.upper;
-		if (caps && /[a-z]/.test(key.lower)) return key.lower.toUpperCase();
+		if (caps && key.upper && /\p{L}/u.test(key.lower)) return key.upper;
 		return key.lower;
 	}
 
@@ -64,16 +146,21 @@
 		else if (key.kind === 'enter') ontype('\n');
 		else if (key.kind === 'back') onbackspace();
 		else if (key.kind === 'caps') caps = !caps;
+		else if (key.kind === 'katakana') katakana = !katakana;
 		else if (key.kind === 'shift') {
 			shift = !shift;
 			return;
+		} else if (key.kind === 'dakuten' || key.kind === 'handakuten' || key.kind === 'small') {
+			mark = mark === key.kind ? null : key.kind;
+			return;
 		}
 		shift = false;
+		mark = null;
 	}
 </script>
 
 <div class="keyboard">
-	{#each page === 'abc' ? ABC : SYMBOLS as row, i (`${page}-${i}`)}
+	{#each PAGES[page] as row, i (`${page}-${i}`)}
 		{#each row as key, j (j)}
 			{#if key.kind === 'gap'}
 				<span style:grid-column="span {key.span}"></span>
@@ -85,10 +172,18 @@
 				<button
 					type="button"
 					class="key special"
-					class:big={key.kind === 'back'}
+					class:big={['back', 'katakana', 'dakuten', 'handakuten'].includes(key.kind)}
 					style:grid-column="span {key.span}"
-					aria-pressed={key.kind === 'caps' ? caps : key.kind === 'shift' ? shift : undefined}
-					aria-label={key.kind === 'back' ? 'Backspace' : undefined}
+					aria-pressed={key.kind === 'caps'
+						? caps
+						: key.kind === 'shift'
+							? shift
+							: key.kind === 'katakana'
+								? katakana
+								: key.kind === 'dakuten' || key.kind === 'handakuten' || key.kind === 'small'
+									? mark === key.kind
+									: undefined}
+					aria-label={ARIA_LABELS[key.kind]}
 					onclick={() => press(key)}
 				>
 					{LABELS[key.kind]}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
-	import PictoKeyboard from './PictoKeyboard.svelte';
+	import PictoKeyboard, { type KeyboardPage } from './PictoKeyboard.svelte';
+	import KeyboardPageIcon from '../icons/KeyboardPage.svelte';
 	import Eraser from '../icons/Eraser.svelte';
 	import Share from '../icons/Share.svelte';
 	import Undo from '../icons/Undo.svelte';
@@ -17,7 +18,14 @@
 
 	const editor = new PictomeEditor();
 	let canvas: HTMLCanvasElement;
-	let keyboardPage = $state<'abc' | 'symbols'>('abc');
+	let keyboardPage = $state<KeyboardPage>('abc');
+	const PAGES: { page: KeyboardPage; label: string }[] = [
+		{ page: 'abc', label: 'Letters and numbers' },
+		{ page: 'accents', label: 'Accents' },
+		{ page: 'kana', label: 'Kana' },
+		{ page: 'symbols', label: 'Symbols' },
+		{ page: 'emoticons', label: 'Emoticons' }
+	];
 
 	onMount(() => editor.attach(canvas));
 
@@ -157,18 +165,18 @@
 	</div>
 
 	<div class="pages">
-		<button type="button" class="ds-button" aria-pressed={keyboardPage === 'abc'} onclick={() => (keyboardPage = 'abc')}>
-			ABC
-		</button>
-		<button
-			type="button"
-			class="ds-button glyph"
-			aria-label="Symbols"
-			aria-pressed={keyboardPage === 'symbols'}
-			onclick={() => (keyboardPage = 'symbols')}
-		>
-			♥★
-		</button>
+		{#each PAGES as { page, label } (page)}
+			<button
+				type="button"
+				class="ds-button"
+				aria-label={label}
+				title={label}
+				aria-pressed={keyboardPage === page}
+				onclick={() => (keyboardPage = page)}
+			>
+				<KeyboardPageIcon {page} />
+			</button>
+		{/each}
 	</div>
 
 	<div class="keys">
@@ -186,18 +194,18 @@
 </div>
 
 <style>
-	/* The canvas is centered: the tools column on its left is mirrored by an
-	   empty column of the same width on its right. */
+	/* Canvas and keyboard share the middle column, so they're the same width and
+	   centered. The side columns match: tools and page tabs on the left, frame
+	   colors and actions on the right. */
 	.pictome {
 		--side: 4.75rem;
 		display: grid;
-		grid-template-columns: var(--side) minmax(0, 1fr) auto var(--side);
+		grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
 		grid-template-areas:
-			'. heading heading .'
-			'tools canvas canvas .'
-			'. frames frames .'
-			'pages keys actions .';
-		gap: 0.75rem 0.5rem;
+			'. heading .'
+			'tools canvas frames'
+			'pages keys actions';
+		gap: 0.5rem;
 		-webkit-user-select: none;
 		user-select: none;
 		-webkit-touch-callout: none;
@@ -222,8 +230,15 @@
 		margin-top: auto;
 	}
 
+	/* Five page tabs stacked to the keyboard's height. */
 	.pages {
 		grid-area: pages;
+		gap: 0.25rem;
+	}
+
+	.pages .ds-button {
+		flex: 1;
+		padding: 0;
 	}
 
 	.keys {
@@ -238,7 +253,6 @@
 	/* Send (from the parent) and Clear fill the keyboard's height, Send twice as tall. */
 	.actions :global(.ds-button) {
 		flex: 1;
-		min-width: 4.5rem;
 	}
 
 	.actions :global(.ds-button:first-child) {
@@ -246,7 +260,6 @@
 	}
 
 	.tools .ds-button,
-	.pages .ds-button,
 	.actions :global(.ds-button) {
 		min-height: 44px;
 		min-width: 44px;
@@ -287,11 +300,6 @@
 		background: #1a1a1a;
 	}
 
-	.glyph {
-		font-family: 'NDS12', monospace;
-		font-size: 20px;
-	}
-
 	.heading {
 		grid-area: heading;
 		text-align: center;
@@ -302,15 +310,19 @@
 		position: relative;
 	}
 
+	/* Beside the canvas, the swatches squeeze to fit its height rather than stretch the row. */
 	.frames {
 		grid-area: frames;
 		display: flex;
+		flex-direction: column;
 		justify-content: center;
-		flex-wrap: wrap;
-		margin-top: -0.25rem;
+		align-items: center;
+		contain: size;
 	}
 
 	.frames button {
+		flex: 0 1 44px;
+		min-height: 0;
 		width: 44px;
 		height: 44px;
 		padding: 0;
@@ -373,9 +385,15 @@
 		}
 
 		.pages,
-		.actions {
+		.actions,
+		.frames {
 			flex-direction: row;
 			flex-wrap: wrap;
+		}
+
+		.frames {
+			contain: none;
+			margin-top: -0.25rem;
 		}
 
 		/* Every tool in one row, narrowing evenly on small phones rather than wrapping. */

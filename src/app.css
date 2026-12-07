@@ -21,8 +21,15 @@
 	size-adjust: 62.5%;
 }
 
+/* Light only, so browsers with forced or automatic dark mode leave the DS colors alone. */
+:root {
+	color-scheme: only light;
+}
+
 body {
 	margin: 0;
+	background: #ffffff;
+	color: #1a1a1a;
 	font-family: 'NDS12 Text', system-ui, sans-serif;
 	font-size: 1.25rem;
 }

@@ -10,6 +10,8 @@
 		onclose
 	}: { picto: { name: string; load: () => Promise<Blob> } | null; handle?: string; onclose: () => void } = $props();
 
+	let includeBanner = $state(true);
+	let png = $state<Blob | null>(null);
 	let blob = $state<Blob | null>(null);
 	let previewUrl = $state<string | null>(null);
 	let error = $state<string | null>(null);
@@ -20,18 +22,36 @@
 	const canCopy = typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
 	const canShare = $derived(file !== null && navigator.canShare?.({ files: [file] }) === true);
 
+	// Loaded once per picto, so toggling the banner only re-renders.
 	$effect(() => {
-		blob = null;
-		previewUrl = null;
+		png = null;
 		error = null;
-		copied = false;
 		if (!picto) return;
 
 		let cancelled = false;
-		let url: string | undefined;
 		picto
 			.load()
-			.then((png) => renderShareImage(png, handle))
+			.then((result) => {
+				if (!cancelled) png = result;
+			})
+			.catch(() => {
+				if (!cancelled) error = 'Could not prepare this Picto.';
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	$effect(() => {
+		blob = null;
+		previewUrl = null;
+		copied = false;
+		if (!png) return;
+
+		let cancelled = false;
+		let url: string | undefined;
+		renderShareImage(png, handle, includeBanner)
 			.then((result) => {
 				if (cancelled) return;
 				blob = result;
@@ -82,6 +102,11 @@
 		{/if}
 	</div>
 
+	<label class="banner-toggle">
+		<input type="checkbox" bind:checked={includeBanner} />
+		Include link banner
+	</label>
+
 	{#if error}
 		<p class="error">{error}</p>
 	{/if}
@@ -113,6 +138,22 @@
 		display: block;
 		width: 100%;
 		height: auto;
+	}
+
+	.banner-toggle {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		cursor: pointer;
+	}
+
+	.banner-toggle input {
+		width: 1.25rem;
+		height: 1.25rem;
+		margin: 0;
+		accent-color: #3a8ee6;
+		cursor: pointer;
 	}
 
 	.buttons {

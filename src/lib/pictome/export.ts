@@ -80,29 +80,33 @@ function drawBannerText(text: string, color: string) {
 
 // The picto with its frame's bottom edge extended into a banner with the owner's link
 // (just the site without a handle), for saving and sharing.
-export async function renderShareImage(png: Blob, handle?: string): Promise<Blob> {
+export async function renderShareImage(png: Blob, handle?: string, includeBanner: boolean = true): Promise<Blob> {
 	const [picto, icon] = await Promise.all([
 		createImageBitmap(png, { colorSpaceConversion: 'none' }),
 		loadImage(favicon),
 		document.fonts.load(FONT)
 	]);
 
-	const card = createLayer(OUT_WIDTH, CARD_HEIGHT, true);
+	const height = includeBanner ? CARD_HEIGHT : OUT_HEIGHT
+	const card = createLayer(OUT_WIDTH, height, true);
 	const cc = card.getContext('2d')!;
 	cc.drawImage(picto, 0, 0);
 	const theme = frameTheme(card);
 	cc.globalCompositeOperation = 'destination-over';
-	fillRounded(cc, OUT_WIDTH, CARD_HEIGHT, theme.frame);
+	fillRounded(cc, OUT_WIDTH, height, theme.frame);
 
-	const out = createLayer(OUT_WIDTH * SCALE, CARD_HEIGHT * SCALE);
+	const out = createLayer(OUT_WIDTH * SCALE, height * SCALE);
 	const c = out.getContext('2d')!;
 	c.imageSmoothingEnabled = false;
 	c.scale(SCALE, SCALE);
 	c.drawImage(card, 0, 0);
-	// Drawn after upscaling so the icon keeps its own finer pixel grid.
-	c.drawImage(icon, ICON_LEFT, ICON_TOP, ICON_SIZE, ICON_SIZE);
-	c.setTransform(1, 0, 0, 1, 0, 0);
-	c.drawImage(drawBannerText(handle ? `${SHARE_HOST}/u/${handle}` : SHARE_HOST, theme.ink), 0, 0);
+
+  if (includeBanner) {
+    // Drawn after upscaling so the icon keeps its own finer pixel grid.
+  	c.drawImage(icon, ICON_LEFT, ICON_TOP, ICON_SIZE, ICON_SIZE);
+  	c.setTransform(1, 0, 0, 1, 0, 0);
+  	c.drawImage(drawBannerText(handle ? `${SHARE_HOST}/u/${handle}` : SHARE_HOST, theme.ink), 0, 0);
+	}
 
 	return new Promise((resolve, reject) => {
 		out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Canvas to Blob conversion failed'))), 'image/png');

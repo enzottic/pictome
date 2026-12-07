@@ -21,25 +21,8 @@ export const PEN_SIZES = [1, 2, 3];
 
 const RAINBOW_HUE_STEP = 4;
 const UNDO_LIMIT = 30;
-const NAME_KEY = 'pictome:name';
-const FRAME_KEY = 'pictome:frame';
 
 const dropLast = (s: string) => Array.from(s).slice(0, -1).join('');
-
-// localStorage can throw (blocked storage, private modes, full quota); the name and frame then last for this visit.
-function load(key: string) {
-	try {
-		return localStorage.getItem(key);
-	} catch {
-		return null;
-	}
-}
-
-function save(key: string, value: string) {
-	try {
-		localStorage.setItem(key, value);
-	} catch {}
-}
 
 export class PictomeEditor {
 	colorMode = $state<ColorMode>('black');
@@ -75,8 +58,6 @@ export class PictomeEditor {
 		this.#drawLayer = createLayer(CANVAS_WIDTH, CANVAS_HEIGHT, true);
 		this.#placeholderLayer = createLayer(CANVAS_WIDTH, CANVAS_HEIGHT, true);
 		this.#frameLayer = createLayer(OUT_WIDTH, OUT_HEIGHT);
-		this.#name = load(NAME_KEY) ?? '';
-		this.#theme = FRAME_COLORS.find((c) => c.id === load(FRAME_KEY)) ?? FRAME_COLORS[0];
 		this.#applyTheme();
 
 		let detached = false;
@@ -104,7 +85,6 @@ export class PictomeEditor {
 
 	set theme(theme: FrameColor) {
 		this.#theme = theme;
-		save(FRAME_KEY, theme.id);
 		this.#applyTheme();
 	}
 
@@ -131,7 +111,6 @@ export class PictomeEditor {
 			if (value === '\n') return this.editMessage();
 			if (!layoutName(this.#name + value, this.#measure).fits) return;
 			this.#name += value;
-			save(NAME_KEY, this.#name);
 		} else {
 			if (!layoutMessage(this.#text + value, this.#measure).fits) return;
 			this.#text += value;
@@ -143,7 +122,6 @@ export class PictomeEditor {
 		if (!this.#fontReady) return;
 		if (this.typingFocus === 'name') {
 			this.#name = dropLast(this.#name);
-			save(NAME_KEY, this.#name);
 		} else {
 			this.#text = dropLast(this.#text);
 		}

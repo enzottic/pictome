@@ -22,6 +22,7 @@
 }
 
 body {
+	margin: 0;
 	font-family: 'NDS12 Text', system-ui, sans-serif;
 	font-size: 1.25rem;
 }

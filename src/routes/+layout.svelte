@@ -19,26 +19,44 @@
 	<title>pictome</title>
 </svelte:head>
 
-<header>
-	<a href="/" class="brand">pictome</a>
-	<AuthControls />
-</header>
+<div class="app">
+	<header>
+		<a href="/" class="brand">pictome</a>
+		<AuthControls />
+	</header>
 
-{@render children()}
+	<div class="content">
+		{@render children()}
+	</div>
 
-<footer>
-	<p class="credit">created by <a href="https://enzottic.me">enzo</a></p>
-	<a class="ds-button" href="https://ko-fi.com/enzottic">
-		<Coffee />
-		buy me a coffee
-	</a>
-	<p>
-		<a href="https://fontstruct.com/fontstructors/caveras">NDS12</a> font by Caveras,
-		<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>
-	</p>
-</footer>
+	<footer>
+		<div class="credits">
+			<p class="credit">created by <a href="https://enzottic.me">enzo</a></p>
+			<p>
+				<a href="https://fontstruct.com/fontstructors/caveras">NDS12</a> font by Caveras,
+				<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>
+			</p>
+		</div>
+		<a class="ds-button" href="https://ko-fi.com/enzottic" target="_blank" rel="noopener">
+			<Coffee />
+			buy me a coffee
+		</a>
+	</footer>
+</div>
 
 <style>
+	/* Content grows to fill the screen, so the footer sits at the bottom on
+	   short pages and after the content on long ones. */
+	.app {
+		display: flex;
+		flex-direction: column;
+		min-height: 100dvh;
+	}
+
+	.content {
+		flex: 1;
+	}
+
 	header {
 		display: flex;
 		align-items: center;
@@ -48,18 +66,32 @@
 	}
 
 	footer {
-		padding: 2rem 1rem 1rem;
-		text-align: center;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1.5rem;
+		padding: 0.75rem 1rem;
+		border-top: 1px solid #eee;
 		font-size: 0.95rem;
 		color: #888;
+	}
+
+	footer p {
+		margin: 0;
 	}
 
 	footer p a {
 		color: inherit;
 	}
 
+	.credits {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
 	.credit {
-		margin: 0 0 0.5rem;
 		font-size: 1.25rem;
 		color: #555;
 	}

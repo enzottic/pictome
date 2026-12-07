@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/clerk/clerk-sdk-go/v2/user"
 )
 
 // Handles are lowercase letters, numbers and underscores, 3-20 characters.
@@ -134,6 +136,12 @@ func (s *Server) handleSetHandle(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		internalError(w, err)
 		return
+	}
+
+	// write to the clerk user
+	_, err = user.Update(ctx, uid, &user.UpdateParams{Username: new(handle)})
+	if err != nil {
+		log.Printf("sync handle to clerk username: %v", err)
 	}
 
 	writeJSON(w, http.StatusOK, p)

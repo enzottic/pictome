@@ -89,12 +89,13 @@
 		<h1>No inbox here</h1>
 		<p>Nobody has the handle <strong>{params.handle}</strong>.</p>
 	{:else}
-		<h1>Leave a Picto for {params.handle}</h1>
-
 		<PictomeCanvas
 			bind:this={pictome}
 			onshare={() => (sharing = { name: params.handle, load: () => pictome!.toBlob() })}
 		>
+			{#snippet heading()}
+				<h1>Leave a Picto for {params.handle}</h1>
+			{/snippet}
 			{#snippet actions()}
 				<button type="button" class="ds-button ds-button-blue" onclick={() => (phase = 'confirm')}>
 					Send
@@ -136,8 +137,9 @@
 {/snippet}
 
 <style>
+	/* Wide enough for the editor's canvas plus a side column on each side. */
 	main {
-		max-width: 48rem;
+		max-width: 53rem;
 		margin: 0 auto;
 		padding: 1.5rem 1rem;
 	}

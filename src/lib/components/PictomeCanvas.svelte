@@ -8,8 +8,12 @@
 	import { FRAME_COLORS } from '#lib/pictome/frames.ts';
 	import { OUT_HEIGHT, OUT_WIDTH } from '#lib/pictome/page.ts';
 
-	// `actions` renders above Clear, right of the keyboard.
-	let { actions, onshare }: { actions?: Snippet; onshare?: () => void } = $props();
+	// `heading` renders centered above the canvas; `actions` above Clear, right of the keyboard.
+	let {
+		heading,
+		actions,
+		onshare
+	}: { heading?: Snippet; actions?: Snippet; onshare?: () => void } = $props();
 
 	const editor = new PictomeEditor();
 	let canvas: HTMLCanvasElement;
@@ -54,6 +58,9 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="pictome" onpointerdown={keepFocusOffButtons}>
+	{#if heading}
+		<div class="heading">{@render heading()}</div>
+	{/if}
 	<div class="tools">
 		<div class="colors">
 			{#each ['black', 'rainbow'] as const as mode (mode)}
@@ -179,13 +186,17 @@
 </div>
 
 <style>
+	/* The canvas is centered: the tools column on its left is mirrored by an
+	   empty column of the same width on its right. */
 	.pictome {
+		--side: 4.75rem;
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-columns: var(--side) minmax(0, 1fr) auto var(--side);
 		grid-template-areas:
-			'tools canvas canvas'
-			'. frames frames'
-			'pages keys actions';
+			'. heading heading .'
+			'tools canvas canvas .'
+			'. frames frames .'
+			'pages keys actions .';
 		gap: 0.75rem 0.5rem;
 		-webkit-user-select: none;
 		user-select: none;
@@ -281,6 +292,11 @@
 		font-size: 20px;
 	}
 
+	.heading {
+		grid-area: heading;
+		text-align: center;
+	}
+
 	.stage {
 		grid-area: canvas;
 		position: relative;
@@ -348,6 +364,7 @@
 		.pictome {
 			grid-template-columns: minmax(0, 1fr) auto;
 			grid-template-areas:
+				'heading heading'
 				'tools tools'
 				'canvas canvas'
 				'frames frames'

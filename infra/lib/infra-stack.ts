@@ -40,7 +40,7 @@ export class PictomeInfraStack extends cdk.Stack {
       bucketName: `pictome-images-bucket-${AWS_ACCOUNT_ID}`,
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
       cors: [{
-        allowedMethods: [HttpMethods.PUT],
+        allowedMethods: [HttpMethods.PUT, HttpMethods.GET],
         allowedOrigins: ["*"],
         allowedHeaders: ["*"],
       }],

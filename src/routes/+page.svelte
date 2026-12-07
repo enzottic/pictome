@@ -4,7 +4,9 @@
 	import PageLoading from '#lib/components/PageLoading.svelte';
 	import PictoImage from '#lib/components/PictoImage.svelte';
 	import PixelCheck from '#lib/components/PixelCheck.svelte';
+	import PixelShare from '#lib/components/PixelShare.svelte';
 	import PixelTrash from '#lib/components/PixelTrash.svelte';
+	import SharePicto from '#lib/components/SharePicto.svelte';
 
 	type Profile = { userId: string; handle: string | null };
 	type Message = { id: string; createdAt: string; url: string };
@@ -17,6 +19,7 @@
 	let saving = $state(false);
 	let error = $state<string | null>(null);
 	let pendingDelete = $state<Message | null>(null);
+	let sharing = $state<Message | null>(null);
 	let copied = $state(false);
 	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 	let now = $state(Date.now());
@@ -217,15 +220,26 @@
 								</time>
 								{#if isNew(message)}<span class="new-badge">New</span>{/if}
 							</span>
-							<button
-								type="button"
-								class="ds-button ds-button-red icon-button"
-								aria-label="Delete"
-								title="Delete"
-								onclick={() => (pendingDelete = message)}
-							>
-								<PixelTrash />
-							</button>
+							<span class="actions">
+								<button
+									type="button"
+									class="ds-button icon-button"
+									aria-label="Share"
+									title="Share"
+									onclick={() => (sharing = message)}
+								>
+									<PixelShare />
+								</button>
+								<button
+									type="button"
+									class="ds-button ds-button-red icon-button"
+									aria-label="Delete"
+									title="Delete"
+									onclick={() => (pendingDelete = message)}
+								>
+									<PixelTrash />
+								</button>
+							</span>
 						</div>
 						<PictoImage src={message.url} alt="A drawing left in your inbox" />
 					</li>
@@ -247,6 +261,10 @@
 	>
 		<p>This can't be undone.</p>
 	</ConfirmDialog>
+
+	{#if profile?.handle}
+		<SharePicto picto={sharing} handle={profile.handle} onclose={() => (sharing = null)} />
+	{/if}
 </main>
 
 <style>
@@ -389,6 +407,11 @@
 		color: #ffffff;
 		font-size: 0.95rem;
 		text-transform: uppercase;
+	}
+
+	.actions {
+		display: flex;
+		gap: 0.4rem;
 	}
 
 	.icon-button {

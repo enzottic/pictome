@@ -68,6 +68,15 @@ function insideRounded(x: number, y: number, left: number, top: number, right: n
 	return (px - cx) ** 2 + (py - cy) ** 2 <= r * r;
 }
 
+export function fillRounded(c: CanvasRenderingContext2D, width: number, height: number, color: string) {
+	c.fillStyle = color;
+	for (let y = 0; y < height; y++) {
+		for (let x = 0; x < width; x++) {
+			if (insideRounded(x, y, 0, 0, width, height, FRAME_RADIUS)) c.fillRect(x, y, 1, 1);
+		}
+	}
+}
+
 export function drawFrameRing(c: CanvasRenderingContext2D, color: string) {
 	c.clearRect(0, 0, OUT_WIDTH, OUT_HEIGHT);
 	c.fillStyle = color;

@@ -331,7 +331,8 @@ export class PictomeEditor {
 
 	// Draws all canvas layers, in this order:
 	// - Paper lines
-	// - If previewing in the editor, and no name, the placehodler name and tag
+	// - The name tag, unless saving with no name
+	// - If previewing in the editor, and no name, the placeholder name
 	// - Text layer
 	// - Pen drawing layer
 	// - If previewing in the editor, draw the text caret
@@ -341,8 +342,8 @@ export class PictomeEditor {
 		c.save();
 		c.translate(FRAME, FRAME);
 		drawPaperLines(c, this.#theme);
+		if (forPreview || this.#name) drawTag(c, this.#theme);
 		if (forPreview && !this.#name && this.typingFocus !== 'name') {
-      drawTag(c, this.#theme);
 			c.globalAlpha = 0.4;
 			c.drawImage(this.#placeholderLayer, 0, 0);
 			c.globalAlpha = 1;

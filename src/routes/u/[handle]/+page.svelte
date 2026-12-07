@@ -4,6 +4,7 @@
 	import PictomeCanvas from '#lib/components/PictomeCanvas.svelte';
 	import PixelCheck from '#lib/components/PixelCheck.svelte';
 	import PixelSpinner from '#lib/components/PixelSpinner.svelte';
+	import SharePicto from '#lib/components/SharePicto.svelte';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
@@ -22,6 +23,7 @@
 	let phase = $state<'closed' | keyof typeof TITLES>('closed');
 	let sentTimer: ReturnType<typeof setTimeout>;
 	let pictome = $state<ReturnType<typeof PictomeCanvas>>();
+	let sharing = $state<{ name: string; load: () => Promise<Blob> } | null>(null);
 
 	$effect(() => {
 		const handle = params.handle;
@@ -89,7 +91,10 @@
 	{:else}
 		<h1>Leave a Picto for {params.handle}</h1>
 
-		<PictomeCanvas bind:this={pictome}>
+		<PictomeCanvas
+			bind:this={pictome}
+			onshare={() => (sharing = { name: params.handle, load: () => pictome!.toBlob() })}
+		>
 			{#snippet actions()}
 				<button type="button" class="ds-button ds-button-blue" onclick={() => (phase = 'confirm')}>
 					Send
@@ -117,6 +122,8 @@
 			</div>
 		{/if}
 	</Modal>
+
+	<SharePicto picto={sharing} onclose={() => (sharing = null)} />
 </main>
 
 {#snippet confirmActions()}

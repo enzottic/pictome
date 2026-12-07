@@ -19,7 +19,7 @@
 	let saving = $state(false);
 	let error = $state<string | null>(null);
 	let pendingDelete = $state<Message | null>(null);
-	let sharing = $state<Message | null>(null);
+	let sharing = $state<{ name: string; load: () => Promise<Blob> } | null>(null);
 	let copied = $state(false);
 	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 	let now = $state(Date.now());
@@ -159,6 +159,23 @@
 		if (res.ok) messages = messages.filter((m) => m.id !== message.id)
 	}
 
+	async function fetchPng(url: string) {
+		const res = await fetch(url, { cache: 'no-store' });
+		if (!res.ok) throw new Error(`Picto fetch failed: ${res.status}`);
+		return res.blob();
+	}
+
+	async function freshUrl(id: string) {
+		const res = await apiFetch(`/api/me/messages/${id}`);
+		if (!res.ok) throw new Error(`Message fetch failed: ${res.status}`);
+		return (await res.json()).url as string;
+	}
+
+	function share({ id, url }: Message) {
+		// The signed URL may have expired since the list loaded; ask for a fresh one then.
+		sharing = { name: id, load: () => fetchPng(url).catch(async () => fetchPng(await freshUrl(id))) };
+	}
+
 	function confirmDelete() {
 		if (pendingDelete) deleteMessage(pendingDelete);
 		pendingDelete = null;
@@ -226,7 +243,7 @@
 									class="ds-button icon-button"
 									aria-label="Share"
 									title="Share"
-									onclick={() => (sharing = message)}
+									onclick={() => share(message)}
 								>
 									<PixelShare />
 								</button>

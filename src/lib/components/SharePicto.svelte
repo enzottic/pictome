@@ -1,15 +1,14 @@
 <script lang="ts">
-	import { apiFetch } from '#lib/clerk.svelte.ts';
 	import Modal from '#lib/components/Modal.svelte';
-	import PixelCheck from '#lib/components/PixelCheck.svelte';
 	import PixelSpinner from '#lib/components/PixelSpinner.svelte';
 	import { renderShareImage } from '#lib/pictome/export.ts';
 
+	// `name` becomes the file name; `load` gives the picto's PNG.
 	let {
 		picto,
 		handle,
 		onclose
-	}: { picto: { id: string; url: string } | null; handle: string; onclose: () => void } = $props();
+	}: { picto: { name: string; load: () => Promise<Blob> } | null; handle?: string; onclose: () => void } = $props();
 
 	let blob = $state<Blob | null>(null);
 	let previewUrl = $state<string | null>(null);
@@ -17,20 +16,9 @@
 	let copied = $state(false);
 	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
-	const file = $derived(blob && picto ? new File([blob], `pictome-${picto.id}.png`, { type: 'image/png' }) : null);
+	const file = $derived(blob && picto ? new File([blob], `pictome-${picto.name}.png`, { type: 'image/png' }) : null);
 	const canCopy = typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
 	const canShare = $derived(file !== null && navigator.canShare?.({ files: [file] }) === true);
-
-	async function freshUrl(id: string) {
-		const res = await apiFetch(`/api/me/messages/${id}`);
-		if (!res.ok) throw new Error(`Message fetch failed: ${res.status}`);
-		return (await res.json()).url as string;
-	}
-
-	async function render({ id, url }: { id: string; url: string }) {
-  	    // try once with normal url, get fresh if expired already
-		return renderShareImage(url, handle).catch(async () => renderShareImage(await freshUrl(id), handle));
-	}
 
 	$effect(() => {
 		blob = null;
@@ -41,7 +29,9 @@
 
 		let cancelled = false;
 		let url: string | undefined;
-		render(picto)
+		picto
+			.load()
+			.then((png) => renderShareImage(png, handle))
 			.then((result) => {
 				if (cancelled) return;
 				blob = result;

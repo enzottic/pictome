@@ -26,12 +26,6 @@ function loadImage(src: string) {
 	return img.decode().then(() => img);
 }
 
-async function loadPicto(url: string) {
-	const res = await fetch(url, { cache: 'no-store' });
-	if (!res.ok) throw new Error(`Picto fetch failed: ${res.status}`);
-	return createImageBitmap(await res.blob(), { colorSpaceConversion: 'none' });
-}
-
 function frameTheme(card: HTMLCanvasElement) {
 	const [r, g, b] = card.getContext('2d')!.getImageData(OUT_WIDTH / 2, 0, 1, 1).data;
 	const hex = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
@@ -84,9 +78,14 @@ function drawBannerText(text: string, color: string) {
 	return layer;
 }
 
-// The picto with its frame's bottom edge extended into a banner with the owner's link, for saving and sharing.
-export async function renderShareImage(url: string, handle: string): Promise<Blob> {
-	const [picto, icon] = await Promise.all([loadPicto(url), loadImage(favicon), document.fonts.load(FONT)]);
+// The picto with its frame's bottom edge extended into a banner with the owner's link
+// (just the site without a handle), for saving and sharing.
+export async function renderShareImage(png: Blob, handle?: string): Promise<Blob> {
+	const [picto, icon] = await Promise.all([
+		createImageBitmap(png, { colorSpaceConversion: 'none' }),
+		loadImage(favicon),
+		document.fonts.load(FONT)
+	]);
 
 	const card = createLayer(OUT_WIDTH, CARD_HEIGHT, true);
 	const cc = card.getContext('2d')!;
@@ -103,7 +102,7 @@ export async function renderShareImage(url: string, handle: string): Promise<Blo
 	// Drawn after upscaling so the icon keeps its own finer pixel grid.
 	c.drawImage(icon, ICON_LEFT, ICON_TOP, ICON_SIZE, ICON_SIZE);
 	c.setTransform(1, 0, 0, 1, 0, 0);
-	c.drawImage(drawBannerText(`${SHARE_HOST}/u/${handle}`, theme.ink), 0, 0);
+	c.drawImage(drawBannerText(handle ? `${SHARE_HOST}/u/${handle}` : SHARE_HOST, theme.ink), 0, 0);
 
 	return new Promise((resolve, reject) => {
 		out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Canvas to Blob conversion failed'))), 'image/png');

@@ -14,7 +14,7 @@ import {
 	TAG_WIDTH,
 	type Point
 } from './page.ts';
-import { createLayer, drawCaret, drawFrameRing, drawGlyphs, drawPaperLines, plotLine } from './paint.ts';
+import { createLayer, drawCaret, drawFrameRing, drawGlyphs, drawPaperLines, drawTag, plotLine } from './paint.ts';
 
 export type ColorMode = 'black' | 'rainbow';
 export const PEN_SIZES = [1, 2, 3];
@@ -63,6 +63,7 @@ export class PictomeEditor {
 	#fontReady = false;
 
 	#lastPoint: Point | null = null;
+	#hover = $state.raw<Point | null>(null);
 	#rainbowHue = 0;
 	#renderFrame = 0;
 
@@ -112,9 +113,9 @@ export class PictomeEditor {
 		this.isEraser = false;
 	}
 
+	// The size is shared by the pen and the eraser, so this keeps the current tool.
 	setPenSize(size: number) {
 		this.penSize = size;
-		this.isEraser = false;
 	}
 
 	selectEraser() {
@@ -189,10 +190,11 @@ export class PictomeEditor {
 
 	pointerMove(e: PointerEvent) {
 		const p = this.#toPagePoint(e);
+		// A finger covers the spot anyway, and has no hover to leave an outline behind after.
+		this.#hover = e.pointerType === 'touch' ? null : p;
 
 		if (!this.#lastPoint) {
-  		// TODO: Make this also show eraser square cursor if isEraser
-			this.#canvas.style.cursor = this.#inTag(p) ? 'text' : 'crosshair'
+			this.#canvas.style.cursor = this.#inTag(p) ? 'text' : this.eraserSquare ? 'none' : 'crosshair';
 			return;
 		}
 
@@ -203,6 +205,19 @@ export class PictomeEditor {
 
 	pointerUp() {
 		this.#lastPoint = null;
+	}
+
+	pointerLeave() {
+		this.#hover = null;
+	}
+
+	// The square the eraser would clear under the pointer, in output pixels, or null when there's none to show.
+	get eraserSquare() {
+		const p = this.#hover;
+		if (!this.isEraser || !p || this.#inTag(p)) return null;
+		if (p.x < 0 || p.y < 0 || p.x >= CANVAS_WIDTH || p.y >= CANVAS_HEIGHT) return null;
+		const { left, top } = this.#squareAt(p.x, p.y);
+		return { x: left + FRAME, y: top + FRAME, size: this.penSize };
 	}
 
 	// history
@@ -259,9 +274,13 @@ export class PictomeEditor {
 	}
 
 	// A penSize square around (x, y); a 2x2 extends right and down.
+	#squareAt(x: number, y: number) {
+		const offset = Math.floor((this.penSize - 1) / 2);
+		return { left: x - offset, top: y - offset };
+	}
+
 	#stamp(x: number, y: number) {
-		const left = x - Math.floor((this.penSize - 1) / 2);
-		const top = y - Math.floor((this.penSize - 1) / 2);
+		const { left, top } = this.#squareAt(x, y);
 		const c = this.#drawLayer.getContext('2d')!;
 
 		if (this.isEraser) {
@@ -312,7 +331,7 @@ export class PictomeEditor {
 
 	// Draws all canvas layers, in this order:
 	// - Paper lines
-	// - If previewing in the editor, the placehodler name (if no name already)
+	// - If previewing in the editor, and no name, the placehodler name and tag
 	// - Text layer
 	// - Pen drawing layer
 	// - If previewing in the editor, draw the text caret
@@ -323,6 +342,7 @@ export class PictomeEditor {
 		c.translate(FRAME, FRAME);
 		drawPaperLines(c, this.#theme);
 		if (forPreview && !this.#name && this.typingFocus !== 'name') {
+      drawTag(c, this.#theme);
 			c.globalAlpha = 0.4;
 			c.drawImage(this.#placeholderLayer, 0, 0);
 			c.globalAlpha = 1;

@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
 	import PictoKeyboard from './PictoKeyboard.svelte';
+	import PixelEraser from './PixelEraser.svelte';
+	import PixelShare from './PixelShare.svelte';
+	import PixelUndo from './PixelUndo.svelte';
 	import { PEN_SIZES, PictomeEditor } from '#lib/pictome/editor.svelte.ts';
 	import { FRAME_COLORS } from '#lib/pictome/frames.ts';
 	import { OUT_HEIGHT, OUT_WIDTH } from '#lib/pictome/page.ts';
 
 	// `actions` renders above Clear, right of the keyboard.
-	let { actions }: { actions?: Snippet } = $props();
+	let { actions, onshare }: { actions?: Snippet; onshare?: () => void } = $props();
 
 	const editor = new PictomeEditor();
 	let canvas: HTMLCanvasElement;
@@ -70,18 +73,41 @@
 				<button
 					type="button"
 					class="ds-button"
-					aria-label="{size}×{size} pen"
-					aria-pressed={!editor.isEraser && editor.penSize === size}
+					aria-label="{size}×{size} size"
+					aria-pressed={editor.penSize === size}
 					onclick={() => editor.setPenSize(size)}
 				>
 					<span class="dot" style:width="{size * 3}px" style:height="{size * 3}px"></span>
 				</button>
 			{/each}
 		</div>
-		<button type="button" class="ds-button" aria-pressed={editor.isEraser} onclick={() => editor.selectEraser()}>
-			Eraser
+		<button
+			type="button"
+			class="ds-button eraser"
+			aria-label="Eraser"
+			title="Eraser"
+			aria-pressed={editor.isEraser}
+			onclick={() => editor.selectEraser()}
+		>
+			<PixelEraser size={3} />
 		</button>
-		<button type="button" class="ds-button" disabled={!editor.canUndo} onclick={() => editor.undo()}>Undo</button>
+		<div class="history">
+			<button
+				type="button"
+				class="ds-button"
+				aria-label="Undo"
+				title="Undo"
+				disabled={!editor.canUndo}
+				onclick={() => editor.undo()}
+			>
+				<PixelUndo size={3} />
+			</button>
+			{#if onshare}
+				<button type="button" class="ds-button" aria-label="Share" title="Share" onclick={onshare}>
+					<PixelShare size={3} />
+				</button>
+			{/if}
+		</div>
 	</div>
 
 	<div class="stage">
@@ -95,8 +121,19 @@
 			onpointerup={() => editor.pointerUp()}
 			onpointercancel={() => editor.pointerUp()}
 			onlostpointercapture={() => editor.pointerUp()}
+			onpointerleave={() => editor.pointerLeave()}
 			oncontextmenu={(e) => e.preventDefault()}
 		></canvas>
+		{#if editor.eraserSquare}
+			{@const square = editor.eraserSquare}
+			<div
+				class="eraser-square"
+				style:left="{(square.x / OUT_WIDTH) * 100}%"
+				style:top="{(square.y / OUT_HEIGHT) * 100}%"
+				style:width="{(square.size / OUT_WIDTH) * 100}%"
+				style:height="{(square.size / OUT_HEIGHT) * 100}%"
+			></div>
+		{/if}
 	</div>
 
 	<div class="frames" role="group" aria-label="Frame color">
@@ -164,9 +201,14 @@
 		gap: 0.5rem;
 	}
 
+	/* Pen tools centered beside the canvas, Undo and Share level with its bottom edge. */
 	.tools {
 		grid-area: tools;
-		align-self: center;
+	}
+
+	.colors,
+	.history {
+		margin-top: auto;
 	}
 
 	.pages {
@@ -201,13 +243,15 @@
 	}
 
 	.colors,
-	.sizes {
+	.sizes,
+	.history {
 		display: flex;
 		gap: 0.25rem;
 	}
 
 	.colors .ds-button,
-	.sizes .ds-button {
+	.sizes .ds-button,
+	.history .ds-button {
 		flex: 1;
 		min-width: 0;
 		padding: 0;
@@ -282,6 +326,14 @@
 		border-radius: 50%;
 	}
 
+	/* Drawn just outside the pixels the eraser clears: dark against the paper, white against ink. */
+	.eraser-square {
+		position: absolute;
+		pointer-events: none;
+		outline: 1px solid #1a1a1a;
+		box-shadow: 0 0 0 2px #ffffff;
+	}
+
 	canvas {
 		display: block;
 		width: 100%;
@@ -303,21 +355,40 @@
 				'keys keys';
 		}
 
-		.tools,
 		.pages,
 		.actions {
 			flex-direction: row;
 			flex-wrap: wrap;
 		}
 
+		/* Every tool in one row, narrowing evenly on small phones rather than wrapping. */
+		.tools {
+			flex-direction: row;
+			justify-content: center;
+			gap: 0.25rem;
+		}
+
+		.colors,
+		.sizes,
+		.history {
+			display: contents;
+		}
+
+		.tools .ds-button {
+			flex: 0 1 44px;
+			min-width: 0;
+			padding: 0;
+		}
+
+		.sizes > :first-child,
+		.eraser,
+		.history > :first-child {
+			margin-left: 0.25rem;
+		}
+
 		.actions :global(.ds-button),
 		.actions :global(.ds-button:first-child) {
 			flex: 0 1 auto;
-		}
-
-		.colors .ds-button,
-		.sizes .ds-button {
-			min-width: 44px;
 		}
 	}
 </style>

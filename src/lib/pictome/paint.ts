@@ -34,11 +34,9 @@ export function drawPaperLines(c: CanvasRenderingContext2D, theme: FrameColor) {
 	for (let i = 0; i < LINE_COUNT-1; i++) {
 		c.fillRect(0, (i + 1) * LINE_HEIGHT - 1, CANVAS_WIDTH, 1);
 	}
-
-	drawTag(c, theme);
 }
 
-function drawTag(c: CanvasRenderingContext2D, theme: FrameColor) {
+export function drawTag(c: CanvasRenderingContext2D, theme: FrameColor) {
 	const bottom = LINE_HEIGHT - 1;
 	c.fillStyle = theme.tag;
 	c.fillRect(0, 0, TAG_WIDTH - 1, bottom);
